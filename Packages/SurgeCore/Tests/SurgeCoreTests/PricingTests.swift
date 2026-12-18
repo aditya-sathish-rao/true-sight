@@ -6,7 +6,8 @@ struct PricingTests {
     @Test func bundledTableDecodesTheKnownModels() throws {
         let table = try SurgeFixtures.pricingTable()
 
-        #expect(table.models.count == 28)
+        #expect(table.models.count == 29)
+        #expect(table.contextWindow(forModel: "deepseek-flash") == 1_048_576)
         #expect(table.contextWindow(forModel: "claude-sonnet") == 200_000)
         #expect(table.contextWindow(forModel: "claude-sonnet-5-5") == 200_000)
         // DeepSeek's own model list reports 1,048,576 for both current models. The bundled file
