@@ -67,6 +67,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             defer: false
         )
         panel.title = "Surge"
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         panel.delegate = self
         panel.isFloatingPanel = true
         panel.level = .floating

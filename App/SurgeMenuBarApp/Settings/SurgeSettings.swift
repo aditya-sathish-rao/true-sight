@@ -4,6 +4,18 @@ import SurgeCore
 import SurgeIngestTailer
 import SurgeStateStore
 
+enum DashboardAppearance: String, CaseIterable {
+    case system = "System"
+    case light = "Light"
+    case dark = "Dark"
+    case liquidGlass = "Liquid Glass"
+
+    var isAvailable: Bool {
+        if #available(macOS 26, *) { return true }
+        return self != .liquidGlass
+    }
+}
+
 /// The user's settings, stored in `UserDefaults` and read by the app at launch.
 ///
 /// Thresholds and notification opt-ins are read on every notification decision, so toggling one
@@ -18,6 +30,7 @@ final class SurgeSettings {
     static let maximumStallSeconds: TimeInterval = 3600
 
     private enum Key {
+        static let appearance = "dashboardAppearance"
         static let stallOverrides = "stallThresholdOverrides"
         static let stallTimeSensitive = "notifyStallTimeSensitive"
         static let completionPassive = "notifyCompletionPassive"
@@ -34,6 +47,9 @@ final class SurgeSettings {
     private let defaults: UserDefaults
     private var hasLoaded = false
 
+    var dashboardAppearance: DashboardAppearance {
+        didSet { defaults.set(dashboardAppearance.rawValue, forKey: Key.appearance) }
+    }
     var stallOverrides: [String: TimeInterval] {
         didSet { persist(stallOverrides, forKey: Key.stallOverrides) }
     }
@@ -92,6 +108,8 @@ final class SurgeSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        let savedAppearance = defaults.string(forKey: Key.appearance).flatMap(DashboardAppearance.init(rawValue:))
+        dashboardAppearance = savedAppearance ?? .system
         stallOverrides = Self.decode([String: TimeInterval].self, from: defaults, key: Key.stallOverrides) ?? [:]
         notifyStallTimeSensitive = defaults.bool(forKey: Key.stallTimeSensitive)
         notifyCompletionPassive = defaults.bool(forKey: Key.completionPassive)

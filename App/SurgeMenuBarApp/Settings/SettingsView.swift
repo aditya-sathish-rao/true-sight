@@ -28,6 +28,14 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Appearance") {
+                Picker("Dashboard appearance", selection: dashboardAppearance) {
+                    ForEach(DashboardAppearance.allCases.filter(\.isAvailable), id: \.self) { appearance in
+                        Text(appearance.rawValue).tag(appearance)
+                    }
+                }
+            }
+
             Section("Keyboard") {
                 LabeledContent("Toggle the panel") {
                     shortcutRecorder
@@ -91,6 +99,14 @@ struct SettingsView: View {
             guard let shortcut else { return }
             settings.shortcut = shortcut
             capture.reset()
+        }
+    }
+
+    private var dashboardAppearance: Binding<DashboardAppearance> {
+        Binding {
+            settings.dashboardAppearance.isAvailable ? settings.dashboardAppearance : .system
+        } set: { appearance in
+            settings.dashboardAppearance = appearance
         }
     }
 

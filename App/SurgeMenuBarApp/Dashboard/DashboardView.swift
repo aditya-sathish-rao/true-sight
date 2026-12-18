@@ -40,6 +40,7 @@ struct DashboardView: View {
         }
         .padding(SurgeSpacing.section)
         .frame(width: SurgeSize.popoverWidth)
+        .modifier(DashboardChrome(appearance: model.settings.dashboardAppearance, isPanel: isPanel))
         .animation(systemReduceMotion ? nil : .easeInOut(duration: 0.2), value: tab)
         .onAppear { model.surfaceOpened() }
     }
@@ -185,6 +186,38 @@ struct DashboardView: View {
             UsageTab(model: model)
         case .spend:
             SpendTab(model: model)
+        }
+    }
+}
+
+private struct DashboardChrome: ViewModifier {
+    let appearance: DashboardAppearance
+    let isPanel: Bool
+
+    private var preferredScheme: ColorScheme? {
+        switch appearance {
+        case .light: .light
+        case .dark: .dark
+        case .system, .liquidGlass: nil
+        }
+    }
+
+    func body(content: Content) -> some View {
+        surface(content)
+            .preferredColorScheme(preferredScheme)
+    }
+
+    @ViewBuilder
+    private func surface(_ content: Content) -> some View {
+        if #available(macOS 26, *), appearance == .liquidGlass {
+            GlassEffectContainer(spacing: .zero) {
+                content.environment(\.surgeGlassCards, true)
+            }
+            .glassEffect(.clear, in: .rect(cornerRadius: SurgeRadius.popover))
+        } else if isPanel {
+            content.background(Color(nsColor: .windowBackgroundColor))
+        } else {
+            content
         }
     }
 }
