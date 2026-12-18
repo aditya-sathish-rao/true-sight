@@ -1,20 +1,32 @@
 import SurgeCore
 import SwiftUI
 
-/// The opaque card every surface puts its content in. The rim around it is the system's.
+extension EnvironmentValues {
+    @Entry public var surgeGlassCards = false
+}
 public struct SurgeCard<Content: View>: View {
     private let content: Content
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.surgeGlassCards) private var glassCards
 
     public init(@ViewBuilder content: () -> Content) {
         self.content = content()
     }
 
+    @ViewBuilder
     public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: SurgeRadius.card)
+        if #available(macOS 26, *), glassCards {
+            paddedContent.glassEffect(.regular, in: shape)
+        } else {
+            paddedContent.background(SurgeColors.card(for: colorScheme), in: shape)
+        }
+    }
+
+    private var paddedContent: some View {
         content
             .padding(SurgeSpacing.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(SurgeColors.card(for: colorScheme), in: RoundedRectangle(cornerRadius: SurgeRadius.card))
     }
 }
 
