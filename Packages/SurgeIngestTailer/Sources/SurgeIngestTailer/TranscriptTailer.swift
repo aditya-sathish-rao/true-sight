@@ -8,8 +8,7 @@ import SurgeCore
 /// line, so a write only decodes the bytes that arrived since the last read and a line split
 /// across two writes is joined before it is parsed.
 ///
-/// Transcripts are read for metadata and numbers only. The record types declare no content keys,
-/// so prompt, response and tool-output text never enters this package's memory.
+/// Tool blocks expose structural metadata only. No prompt, response text, arguments or tool output are decoded.
 public actor TranscriptTailer: SessionTailing {
     public static let defaultRoot = TranscriptSource.defaultClaudeCodeRoot
 
@@ -318,6 +317,7 @@ extension TranscriptTailer {
     }
 
     private func rewind(_ state: inout FileState, with adapter: any TranscriptSourceAdapter) {
+        state.question = nil
         state.offset = 0
         state.pending = Data()
         state.reader = adapter.makeReader()

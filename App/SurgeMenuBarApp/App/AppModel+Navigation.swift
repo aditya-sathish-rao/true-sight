@@ -1,38 +1,28 @@
 import Foundation
 import SurgeCore
+import SurgeStateStore
 import SurgeUI
 
 extension AppModel {
     func refreshHerdrPanes() async {
-        herdrPanes = await WindowFocuser.herdrPanes()
-        await syncHerdrWaitingStates()
-    }
-
-    /// Herdr is a host for terminals it manages: a blocked agent is an unresolved approval or
-    /// question, and losing that state resolves the request. Only live Matches by host-native
-    /// session reference are used; a folder or pane title never moves an agent to Waiting.
-    private func syncHerdrWaitingStates() async {
+        guard !refreshingPanes, !isPaused else { return }
+        refreshingPanes = true
+        defer { refreshingPanes = false }
+        let sampledAt = clock()
+        guard let panes = await WindowFocuser.herdrPanes(), !isPaused else { return }
+        herdrPanes = panes
         for workspace in workspaces {
             for agent in [workspace.orchestrator] + workspace.workers {
                 guard let reference = agent.nativeSession else { continue }
-                guard
-                    let pane = herdrPanes.first(where: {
-                        $0.session?.kind == reference.kind && $0.session?.value == reference.value
-                    })
-                else { continue }
-                if pane.agentStatus == "blocked" {
-                    guard !agent.status.isTerminalOutcome, agent.status != .waitingForYou else { continue }
-                    await recordHostStatus(.waitingForYou, for: agent.id, at: now)
-                } else if agent.status == .waitingForYou {
-                    switch pane.agentStatus {
-                    case "working":
-                        await recordHostStatus(.working, for: agent.id, at: now)
-                    case "idle", "done":
-                        await recordHostStatus(.idle(since: now), for: agent.id, at: now)
-                    default:
-                        break
-                    }
+                let status: PaneStatus
+                switch HerdrAgentPane.status(for: reference, in: panes) {
+                case "blocked": status = .blocked
+                case "working": status = .working
+                case "idle", "done": status = .idle
+                case nil where !panes.contains(where: { $0.session == reference }): status = .missing
+                default: continue
                 }
+                await store.reconcilePane(status, for: agent.id, at: sampledAt)
             }
         }
     }
@@ -58,7 +48,7 @@ extension AppModel {
 
     func navigate(_ agent: AgentNode, in workspace: WorkspaceSession) {
         Task {
-            let fresh = await WindowFocuser.herdrPanes()
+            let fresh = await WindowFocuser.herdrPanes() ?? []
             herdrPanes = fresh
             let parentAction = parentAgent(of: agent, in: workspace).flatMap { parent in
                 WindowFocuser.action(

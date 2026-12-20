@@ -87,6 +87,7 @@ struct SourceOutcome: Equatable {
 
 /// What one transcript line adds to the running state of its file.
 struct SourceEntry {
+    var activity: SourceActivity?
     let projectPath: String?
     /// The provider family that bills this session, when the record names one. It is never the
     /// harness name: a harness can be billed by more than one account.

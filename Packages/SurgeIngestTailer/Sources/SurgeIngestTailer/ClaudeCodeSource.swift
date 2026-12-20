@@ -67,6 +67,17 @@ struct ClaudeCodeReader: TranscriptFileReader {
         guard let record = try? JSONDecoder().decode(TranscriptRecord.self, from: line) else {
             return SourceEntry()
         }
+        let marker: ActivityMarker? =
+            switch record.type {
+            case "assistant": record.message?.content?.question(type: "tool_use")
+            case "user": record.message?.content?.reply ?? .progress
+            default: nil
+            }
+        return sourceEntry(for: record).reporting(
+            marker, at: record.timestamp.flatMap(TranscriptTimestamp.parse), model: record.message?.model)
+    }
+
+    private mutating func sourceEntry(for record: TranscriptRecord) -> SourceEntry {
         let entry = record.parse()
         if let harnessCost = entry.harnessCostUSD {
             harnessCumulativeUSD = harnessCost

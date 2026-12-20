@@ -86,6 +86,7 @@ struct FileState {
     var modelContextWindow: Int?
     /// The last model named on a turn, so a re-published appearance still describes the session.
     var lastModelName: String?
+    var question: SourceActivity?
     var reader: any TranscriptFileReader
     var offset: UInt64
     var pending: Data

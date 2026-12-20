@@ -12,6 +12,20 @@ enum AgentPhase: Equatable {
     case cancelled(since: Date)
     case inactive(since: Date?)
     case noSignal
+
+    // A turn and its outcome often share a timestamp. Explicit evidence wins over replay.
+    var precedence: Int {
+        switch self {
+        case .working: 0
+        case .idle: 1
+        case .compacting, .noSignal: 2
+        case .inactive: 3
+        case .waitingForYou: 4
+        case .finished: 5
+        case .cancelled: 6
+        case .failed: 7
+        }
+    }
 }
 
 /// One agent as the store keeps it: the reported phase, the token counters, and when each last
@@ -22,6 +36,7 @@ struct AgentRecord: Equatable {
     var modelName: String
     var phase: AgentPhase
     var phaseChangedAt: Date
+    var waitingOnPane = false
     var inputTokens: Int
     var outputTokens: Int
     var cacheHitTokens: Int
@@ -69,8 +84,9 @@ struct AgentRecord: Equatable {
     func status(now: Date, stallThreshold: TimeInterval) -> AgentStatus {
         switch phase {
         case .working:
-            if now.timeIntervalSince(lastTokenAt) >= stallThreshold {
-                return .stalled(since: lastTokenAt)
+            let since = max(lastTokenAt, phaseChangedAt)
+            if now.timeIntervalSince(since) >= stallThreshold {
+                return .stalled(since: since)
             }
             return .working
         case .waitingForYou:
@@ -92,8 +108,18 @@ struct AgentRecord: Equatable {
         }
     }
 
-    /// Applies one piece of activity or status change. Only newer events move the counters and
-    /// the phase, so replaying the same events in any order reaches the same record.
+    mutating func transition(to next: AgentPhase, at date: Date) {
+        guard date > phaseChangedAt || (date == phaseChangedAt && next.precedence > phase.precedence)
+        else { return }
+        phase = next
+        phaseChangedAt = date
+        waitingOnPane = false
+        switch next {
+        case .finished, .failed, .cancelled, .inactive: doneAt = date
+        default: doneAt = nil
+        }
+    }
+
     mutating func recordActivity(
         at occurredAt: Date,
         modelName: String?,
@@ -111,11 +137,7 @@ struct AgentRecord: Equatable {
             if let provider { self.provider = provider }
             lastTokenAt = occurredAt
         }
-        if occurredAt >= phaseChangedAt {
-            phase = .working
-            phaseChangedAt = occurredAt
-            doneAt = nil
-        }
+        transition(to: .working, at: occurredAt)
     }
 
     func node(now: Date, stallThreshold: TimeInterval) -> AgentNode {

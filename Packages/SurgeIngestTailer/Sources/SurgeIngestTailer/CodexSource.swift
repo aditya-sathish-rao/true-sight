@@ -80,6 +80,17 @@ struct CodexReader: TranscriptFileReader {
                 model = nextModel
             }
             return SourceEntry(projectPath: projectPath, harnessVersion: harnessVersion)
+        case "response_item":
+            let marker: ActivityMarker?
+            switch record.payload?.type {
+            case "function_call" where ToolBlocks.isQuestion(record.payload?.name):
+                marker = .question(record.payload?.callID)
+            case "function_call_output":
+                marker = .result(record.payload?.callID)
+            default: marker = nil
+            }
+            return SourceEntry().reporting(
+                marker, at: record.timestamp.flatMap(TranscriptTimestamp.parse), model: model)
         case "event_msg":
             return eventMessage(from: record)
         default:
@@ -103,6 +114,9 @@ struct CodexReader: TranscriptFileReader {
 
     private mutating func eventMessage(from record: CodexRecord) -> SourceEntry {
         switch record.payload?.type {
+        case "task_started":
+            return SourceEntry().reporting(
+                .progress, at: record.timestamp.flatMap(TranscriptTimestamp.parse), model: model)
         case "task_complete":
             return taskComplete(from: record)
         case "turn_aborted":
@@ -236,8 +250,9 @@ struct CodexReader: TranscriptFileReader {
     }
 
     private func taskComplete(from record: CodexRecord) -> SourceEntry {
-        guard let modelName = model else { return SourceEntry() }
         let occurredAt = record.timestamp.flatMap(TranscriptTimestamp.parse)
+        let outcome = SourceOutcome(kind: .succeeded, occurredAt: occurredAt)
+        guard let modelName = model else { return SourceEntry(outcome: outcome) }
         return SourceEntry(
             projectPath: projectPath,
             provider: CodexAdapter.provider,
@@ -252,7 +267,7 @@ struct CodexReader: TranscriptFileReader {
                 awaitsUser: false
             ),
             harnessVersion: harnessVersion,
-            outcome: SourceOutcome(kind: .succeeded, occurredAt: occurredAt)
+            outcome: outcome
         )
     }
 
@@ -289,6 +304,8 @@ struct CodexRecord: Decodable {
 }
 
 struct CodexPayload: Decodable {
+    let name: String?
+    let callID: String?
     let type: String?
     let id: String?
     let cwd: String?
@@ -302,6 +319,8 @@ struct CodexPayload: Decodable {
         case type
         case id
         case cwd
+        case name
+        case callID = "call_id"
         case cliVersion = "cli_version"
         case model
         case info

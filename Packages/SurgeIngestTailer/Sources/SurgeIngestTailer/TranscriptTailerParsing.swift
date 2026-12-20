@@ -5,21 +5,19 @@ extension TranscriptTailer {
     /// Parses complete lines and keeps the unterminated remainder for the next write.
     func drain(_ state: inout FileState, now: Date) {
         var turns: [TurnAppended] = []
-        var outcomes: [RunOutcome] = []
+        var signals = TranscriptSignals()
         while let newline = state.pending.firstIndex(of: 0x0A) {
             let length = state.pending.distance(from: state.pending.startIndex, to: newline)
             let line = Data(state.pending.prefix(length))
             state.pending.removeFirst(length + 1)
-            process(line, state: &state, now: now, turns: &turns, outcomes: &outcomes)
+            process(line, state: &state, now: now, turns: &turns, signals: &signals)
         }
         let endingReplay = state.replaying && !turns.isEmpty
         for (index, turn) in turns.enumerated() {
             let endsReplay = endingReplay && index == turns.count - 1
             sink.publish(.turnAppended(endsReplay ? turn.endingReplay() : turn))
         }
-        for outcome in outcomes {
-            sink.publish(.runOutcome(outcome))
-        }
+        publish(signals, state: &state)
         if endingReplay {
             state.replaying = false
         }
@@ -30,27 +28,14 @@ extension TranscriptTailer {
         state: inout FileState,
         now: Date,
         turns: inout [TurnAppended],
-        outcomes: inout [RunOutcome]
+        signals: inout TranscriptSignals
     ) {
         guard !line.isEmpty else { return }
         let entry = state.reader.ingest(line: line, at: now)
         applyMetadata(from: entry, to: &state)
-        if let outcome = entry.outcome {
-            outcomes.append(
-                RunOutcome(
-                    sessionID: state.sessionID,
-                    kind: outcome.kind,
-                    occurredAt: outcome.occurredAt ?? now
-                )
-            )
-        }
+        if let eventID = entry.turn?.eventID, !state.seenEventIDs.insert(eventID).inserted { return }
+        signals.observe(entry, state: &state, now: now)
         guard let turn = entry.turn else { return }
-        // A repeated record id is the same write seen twice: branched, resumed or sub-agent work
-        // can repeat one. Its tokens and its cost are already counted.
-        if let eventID = turn.eventID, !state.seenEventIDs.insert(eventID).inserted {
-            return
-        }
-
         let occurredAt = turn.occurredAt ?? now
         state.lastModelName = turn.model
         // A session that went quiet and then wrote again is a new appearance for the state store.

@@ -88,7 +88,9 @@ struct PiSessionReader: TranscriptFileReader {
             }
             return SourceEntry()
         case "message":
+            let message = record.message
             return turn(from: record, at: date)
+                .reporting(message?.activity, at: record.occurredAt, model: message?.model ?? model)
         default:
             // thinking_level_change, custom, custom_message, compaction, usage, label and the rest
             // are metadata. They are never turns.
@@ -97,23 +99,7 @@ struct PiSessionReader: TranscriptFileReader {
     }
 
     private mutating func turn(from record: PiSessionRecord, at date: Date) -> SourceEntry {
-        guard
-            let message = record.message,
-            message.role == "assistant",
-            let usage = message.usage,
-            usage.describesTurn
-        else { return SourceEntry() }
-
-        // The message names the physical model that answered; a model_change sets the model for a
-        // message that does not name one.
-        let modelName = message.model.flatMap { $0.isEmpty ? nil : $0 } ?? model
-        guard let modelName else { return SourceEntry() }
-
-        let inputTokens = usage.input ?? 0
-        let outputTokens = usage.output ?? 0
-        // pi's input is the uncached prompt, so the context footprint adds both cache directions.
-        let cacheReadTokens = usage.cacheRead ?? 0
-        let cacheWriteTokens = usage.cacheWrite ?? 0
+        guard let message = record.message, message.role == "assistant" else { return SourceEntry() }
         let outcome: SourceOutcome? =
             switch message.stopReason {
             case "error": SourceOutcome(kind: .failed, occurredAt: record.occurredAt)
@@ -121,6 +107,18 @@ struct PiSessionReader: TranscriptFileReader {
             default: nil
             }
 
+        guard let usage = message.usage, usage.describesTurn else { return SourceEntry(outcome: outcome) }
+
+        // The message names the physical model that answered; a model_change sets the model for a
+        // message that does not name one.
+        let modelName = message.model.flatMap { $0.isEmpty ? nil : $0 } ?? model
+        guard let modelName else { return SourceEntry(outcome: outcome) }
+
+        let inputTokens = usage.input ?? 0
+        let outputTokens = usage.output ?? 0
+        // pi's input is the uncached prompt, so the context footprint adds both cache directions.
+        let cacheReadTokens = usage.cacheRead ?? 0
+        let cacheWriteTokens = usage.cacheWrite ?? 0
         return SourceEntry(
             projectPath: projectPath,
             provider: message.provider.flatMap { $0.isEmpty ? nil : $0 },
@@ -170,8 +168,7 @@ struct PiSessionReader: TranscriptFileReader {
 
 /// The part of one pi session line the tailer reads.
 ///
-/// Only metadata and numbers are declared. Message content is not a property of this type, so
-/// prompt, response and tool-output text can never be decoded, stored, logged or published.
+/// Tool blocks expose structural metadata only. No prompt, response text, arguments or tool output are decoded.
 struct PiSessionRecord: Decodable {
     let type: String?
     let cwd: String?
@@ -189,6 +186,18 @@ struct PiSessionRecord: Decodable {
 }
 
 struct PiMessage: Decodable {
+    let content: ToolBlocks?
+    let toolCallId: String?
+
+    var activity: ActivityMarker? {
+        switch role {
+        case "assistant": content?.question(type: "toolCall")
+        case "toolResult": .result(toolCallId)
+        case "user": .progress
+        default: nil
+        }
+    }
+
     let role: String?
     /// The provider family that billed this message, for example `deepseek`.
     let provider: String?

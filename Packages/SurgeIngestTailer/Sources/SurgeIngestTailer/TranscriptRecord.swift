@@ -3,8 +3,7 @@ import SurgeCore
 
 /// The part of one transcript JSON line the tailer reads.
 ///
-/// Only metadata and token counts are declared. Prompt and response content is not a
-/// property of this type, so it can never be decoded, stored, logged or published.
+/// Tool blocks expose structural metadata only. No prompt, response text, arguments or tool output are decoded.
 struct TranscriptRecord: Decodable {
     static let provider = "anthropic"
     /// Claude Code writes bookkeeping messages under this model name. They are not model turns.
@@ -30,6 +29,7 @@ struct TranscriptRecord: Decodable {
     let subtype: String?
     /// True when the harness reports the result as an error.
     let isError: Bool?
+    let legacyError: Bool?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -44,7 +44,8 @@ struct TranscriptRecord: Decodable {
         case totalCostUSD
         case hasUnknownModelCost
         case subtype
-        case isError
+        case isError = "is_error"
+        case legacyError = "isError"
     }
 
     /// The metadata and numbers one line contributes, if any.
@@ -124,7 +125,7 @@ struct TranscriptRecord: Decodable {
     private var hostOutcome: SourceOutcome? {
         let occurredAt = timestamp.flatMap(TranscriptTimestamp.parse)
         let normalized = subtype?.lowercased() ?? ""
-        if isError == true || normalized.contains("error") {
+        if isError == true || legacyError == true || normalized.contains("error") {
             return SourceOutcome(kind: .failed, occurredAt: occurredAt)
         }
         if normalized.contains("interrupt") || normalized.contains("cancel") {
@@ -144,11 +145,13 @@ struct TranscriptRecord: Decodable {
 
 /// The assistant message metadata of one transcript line.
 struct TranscriptMessage: Decodable {
+    let content: ToolBlocks?
     let model: String?
     let usage: TranscriptUsage?
     let stopReason: String?
 
     enum CodingKeys: String, CodingKey {
+        case content
         case model
         case usage
         case stopReason = "stop_reason"

@@ -125,9 +125,8 @@ extension SurgeStateStore {
     }
 
     private func applyTurnPhase(_ turn: TurnAppended, to agent: inout AgentRecord) {
-        guard turn.awaitsUser, turn.occurredAt >= agent.phaseChangedAt else { return }
-        agent.phase = .idle(since: turn.occurredAt)
-        agent.phaseChangedAt = turn.occurredAt
+        guard turn.awaitsUser else { return }
+        agent.transition(to: .idle(since: turn.occurredAt), at: turn.occurredAt)
     }
 
     func merge(sessionEnded sessionID: String, at occurredAt: Date) {
@@ -139,10 +138,7 @@ extension SurgeStateStore {
         default:
             break
         }
-        guard occurredAt >= agent.phaseChangedAt else { return }
-        agent.phase = .inactive(since: occurredAt)
-        agent.phaseChangedAt = occurredAt
-        agent.doneAt = occurredAt
+        agent.transition(to: .inactive(since: occurredAt), at: occurredAt)
         replace(agent, at: location.projectPath)
     }
 
@@ -150,17 +146,13 @@ extension SurgeStateStore {
     func merge(outcome: RunOutcome) {
         guard let location = agentLocation(forID: outcome.sessionID) else { return }
         var agent = location.agent
-        guard outcome.occurredAt >= agent.phaseChangedAt else { return }
-        switch outcome.kind {
-        case .succeeded:
-            agent.phase = .finished(since: outcome.occurredAt)
-        case .failed:
-            agent.phase = .failed(since: outcome.occurredAt)
-        case .cancelled:
-            agent.phase = .cancelled(since: outcome.occurredAt)
-        }
-        agent.phaseChangedAt = outcome.occurredAt
-        agent.doneAt = outcome.occurredAt
+        let phase: AgentPhase =
+            switch outcome.kind {
+            case .succeeded: .finished(since: outcome.occurredAt)
+            case .failed: .failed(since: outcome.occurredAt)
+            case .cancelled: .cancelled(since: outcome.occurredAt)
+            }
+        agent.transition(to: phase, at: outcome.occurredAt)
         replace(agent, at: location.projectPath)
     }
 
@@ -265,17 +257,8 @@ extension SurgeStateStore {
     func merge(status: AgentStatus, for agentID: String, at occurredAt: Date) {
         guard let location = agentLocation(forID: agentID) else { return }
         var agent = location.agent
-        guard occurredAt >= agent.phaseChangedAt else { return }
-        if let terminal = Self.terminalPhase(for: status) {
-            agent.phase = terminal
-            agent.doneAt = occurredAt
-        } else if let active = Self.activePhase(for: status) {
-            agent.phase = active
-            if case .working = active { agent.doneAt = nil }
-        } else {
-            return
-        }
-        agent.phaseChangedAt = occurredAt
+        guard let phase = Self.terminalPhase(for: status) ?? Self.activePhase(for: status) else { return }
+        agent.transition(to: phase, at: occurredAt)
         replace(agent, at: location.projectPath)
     }
 

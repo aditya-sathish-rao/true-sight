@@ -40,12 +40,12 @@ enum WindowFocuser {
         return NSWorkspace.shared.urlForApplication(toOpen: probe) != nil
     }
 
-    static func herdrPanes() async -> [HerdrAgentPane] {
+    static func herdrPanes() async -> [HerdrAgentPane]? {
         guard let executable = herdrExecutable(),
             let output = await run(executable, arguments: ["agent", "list"]),
             output.status == 0
-        else { return [] }
-        return HerdrAgentListParser.parse(data: output.data)
+        else { return nil }
+        return HerdrAgentListParser.snapshot(data: output.data)
     }
 
     @discardableResult

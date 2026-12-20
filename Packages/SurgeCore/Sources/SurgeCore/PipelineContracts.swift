@@ -112,7 +112,7 @@ public struct TurnAppended: Codable, Sendable, Equatable {
     /// Nil when the source cannot say or the turn predates per-turn provider tracking.
     public let provider: String?
     /// True when the harness marks the turn as ended. A transcript turn end is not a host-reported
-    /// approval, so the store uses it only to settle the agent to inactive.
+    /// approval, so the store uses it only to settle the agent to idle.
     public let awaitsUser: Bool
     /// The context window the record reported for this turn, when it names one.
     public let maxContextWindow: Int?
@@ -210,10 +210,15 @@ public struct RunOutcome: Codable, Sendable, Equatable {
     }
 }
 
+public enum TranscriptActivity: String, Codable, Sendable {
+    case working, waitingForYou
+}
+
 public enum TailerEvent: Codable, Sendable, Equatable {
     case sessionAppeared(SessionDescriptor)
     case turnAppended(TurnAppended)
     case runOutcome(RunOutcome)
+    case status(sessionID: String, activity: TranscriptActivity, occurredAt: Date)
     case sessionEnded(sessionID: String, occurredAt: Date)
 }
 

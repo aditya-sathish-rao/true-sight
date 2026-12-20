@@ -85,19 +85,36 @@ struct AntigravityReader: TranscriptFileReader {
         guard let record = try? JSONDecoder().decode(AntigravityRecord.self, from: line) else {
             return SourceEntry()
         }
+        let occurredAt = record.createdAt.flatMap(TranscriptTimestamp.parse)
+        let marker: ActivityMarker?
+        if record.type == "USER_INPUT", record.source == "USER_EXPLICIT" {
+            marker = .progress
+        } else if record.type == "GENERIC", record.source == "MODEL", record.status == "DONE" {
+            marker = .result(nil)
+        } else if record.asksQuestion {
+            // A generic result cannot identify which of several parallel tools returned.
+            marker = record.toolCalls?.count == 1 ? .question(nil) : .concurrentQuestion
+        } else {
+            marker = nil
+        }
+        return entry(for: record, at: occurredAt).reporting(marker, at: occurredAt, model: record.model)
+    }
+
+    private func entry(for record: AntigravityRecord, at occurredAt: Date?) -> SourceEntry {
+        let outcome = hostOutcome(for: record, occurredAt: occurredAt)
         guard
             record.source == "MODEL",
             let model = record.model,
             !model.isEmpty
         else {
-            return SourceEntry(projectPath: "Antigravity")
+            return SourceEntry(projectPath: "Antigravity", outcome: outcome)
         }
 
         let inputTokens = record.inputTokens ?? 0
         let outputTokens = record.outputTokens ?? 0
         let cacheReadTokens = record.cacheReadTokens ?? 0
         guard inputTokens > 0 || outputTokens > 0 || cacheReadTokens > 0 else {
-            return SourceEntry(projectPath: "Antigravity")
+            return SourceEntry(projectPath: "Antigravity", outcome: outcome)
         }
 
         let provider = model.lowercased().hasPrefix("claude") ? "anthropic" : AntigravityAdapter.provider
@@ -114,8 +131,6 @@ struct AntigravityReader: TranscriptFileReader {
             && record.status == "DONE"
             && (record.toolCalls?.isEmpty ?? true)
 
-        let occurredAt = record.createdAt.flatMap(TranscriptTimestamp.parse)
-        let outcome = hostOutcome(for: record, occurredAt: occurredAt)
         return SourceEntry(
             projectPath: "Antigravity",
             provider: provider,
@@ -137,22 +152,22 @@ struct AntigravityReader: TranscriptFileReader {
 
 extension AntigravityReader {
     private func hostOutcome(for record: AntigravityRecord, occurredAt: Date?) -> SourceOutcome? {
-        guard record.type == "PLANNER_RESPONSE" else { return nil }
+        guard record.source == "MODEL", record.type == "PLANNER_RESPONSE" else { return nil }
         switch record.status {
         case "ERROR": return SourceOutcome(kind: .failed, occurredAt: occurredAt)
-        case "CANCELLED": return SourceOutcome(kind: .cancelled, occurredAt: occurredAt)
+        case "CANCELED", "CANCELLED": return SourceOutcome(kind: .cancelled, occurredAt: occurredAt)
         default: return nil
         }
     }
 }
 
-/// Empty placeholder so `tool_calls` array emptiness can be checked without decoding tool names,
-/// arguments, or content.
-private struct EmptyToolCall: Decodable {}
+private struct ToolCall: Decodable {
+    let name: String?
+}
 
 /// The part of one Antigravity transcript line the tailer reads.
 ///
-/// Only metadata and token counts are declared; `content`, `thinking`, and tool call contents are
+/// Only metadata and token counts are declared; `content`, `thinking`, and tool arguments are
 /// never decoded, stored, logged, or published.
 struct AntigravityRecord: Decodable {
     let stepIndex: Int?
@@ -164,7 +179,12 @@ struct AntigravityRecord: Decodable {
     let inputTokens: Int?
     let cacheReadTokens: Int?
     let outputTokens: Int?
-    fileprivate let toolCalls: [EmptyToolCall]?
+    fileprivate let toolCalls: [ToolCall]?
+
+    var asksQuestion: Bool {
+        source == "MODEL" && type == "PLANNER_RESPONSE" && status == "DONE"
+            && toolCalls?.contains(where: { ToolBlocks.isQuestion($0.name) }) == true
+    }
 
     enum CodingKeys: String, CodingKey {
         case stepIndex = "step_index"
@@ -190,6 +210,6 @@ struct AntigravityRecord: Decodable {
         inputTokens = TokenCount.int(in: container, forKey: .inputTokens)
         cacheReadTokens = TokenCount.int(in: container, forKey: .cacheReadTokens)
         outputTokens = TokenCount.int(in: container, forKey: .outputTokens)
-        toolCalls = try? container.decodeIfPresent([EmptyToolCall].self, forKey: .toolCalls)
+        toolCalls = try? container.decodeIfPresent([ToolCall].self, forKey: .toolCalls)
     }
 }

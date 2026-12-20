@@ -170,6 +170,9 @@ public actor SurgeStateStore {
             merge(session: descriptor)
         case .turnAppended(let turn):
             merge(turn: turn)
+        case .status(let sessionID, let activity, let occurredAt):
+            let status: AgentStatus = activity == .waitingForYou ? .waitingForYou : .working
+            merge(status: status, for: sessionID, at: occurredAt)
         case .runOutcome(let outcome):
             merge(outcome: outcome)
         case .sessionEnded(let sessionID, let occurredAt):

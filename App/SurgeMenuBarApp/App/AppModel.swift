@@ -30,12 +30,13 @@ final class AppModel {
     /// running a process from a view body. A click resolves it again from the machine.
     var herdrPanes: [HerdrAgentPane] = []
 
-    private let clock: @Sendable () -> Date
+    var refreshingPanes = false
+    let clock: @Sendable () -> Date
     private let tailer: TranscriptTailer
     private let proxy: ProxyServer
     private let wallets: WalletPollerController
     private var walletAccounts: [WalletAccount]
-    private let store: SurgeStateStore
+    let store: SurgeStateStore
     private let catalogStore: ModelCatalogStore
     private let writer: SnapshotWriter
     private let notifications = NotificationCenterPoster()
@@ -253,10 +254,6 @@ final class AppModel {
         let writer = writer
         Task { await writer.noteSurfaceOpened() }
         Task { await self.refreshHerdrPanes() }
-    }
-
-    func recordHostStatus(_ status: AgentStatus, for agentID: String, at occurredAt: Date) async {
-        await store.record(status, for: agentID, at: occurredAt)
     }
 
     // MARK: - Store updates

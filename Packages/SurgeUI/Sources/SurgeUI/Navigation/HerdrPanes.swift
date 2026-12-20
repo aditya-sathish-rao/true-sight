@@ -9,6 +9,13 @@ public struct HerdrAgentPane: Equatable, Sendable {
     public let session: NativeSessionReference?
     public let focused: Bool
 
+    public static func status(for reference: NativeSessionReference, in panes: [Self]) -> String? {
+        guard reference.host != .generic, !reference.value.isEmpty else { return nil }
+        let matches = panes.filter { $0.session == reference }
+        guard matches.count == 1 else { return nil }
+        return matches.first?.agentStatus
+    }
+
     public init(
         paneID: String,
         agentLabel: String?,
@@ -28,9 +35,13 @@ public struct HerdrAgentPane: Equatable, Sendable {
 /// rather than being inferred from the folder or pane title.
 public enum HerdrAgentListParser {
     public static func parse(data: Data) -> [HerdrAgentPane] {
+        snapshot(data: data) ?? []
+    }
+
+    public static func snapshot(data: Data) -> [HerdrAgentPane]? {
         guard let response = try? JSONDecoder().decode(HerdrAgentListResponse.self, from: data),
             let agents = response.result?.agents
-        else { return [] }
+        else { return nil }
         return agents.compactMap { agent in
             guard let paneID = agent.paneID, !paneID.isEmpty else { return nil }
             return HerdrAgentPane(
@@ -61,7 +72,7 @@ public enum HerdrAgentListParser {
         if normalized.contains("claude") { return .claudeCode }
         if normalized.contains("codex") { return .codexCLI }
         if normalized.contains("antigravity") { return .antigravity }
-        if normalized.contains("pi") { return .piAgent }
+        if normalized.split(whereSeparator: { !$0.isLetter }).contains("pi") { return .piAgent }
         return .generic
     }
 

@@ -279,3 +279,29 @@ struct HerdrAgentListParserTests {
         #expect(panes[1].session == nil)
     }
 }
+
+struct HerdrStatusTests {
+    @Test func statusRequiresOneExactSession() {
+        let piSession = NativeSessionReference(host: .piAgent, value: "shared")
+        let cli = NativeSessionReference(host: .codexCLI, value: "shared")
+        let other = HerdrAgentPane(paneID: "1", agentLabel: "codex", agentStatus: "blocked", session: cli)
+        let matching = HerdrAgentPane(paneID: "2", agentLabel: "pi", agentStatus: "working", session: piSession)
+        #expect(HerdrAgentPane.status(for: piSession, in: [other]) == nil)
+        #expect(HerdrAgentPane.status(for: piSession, in: [other, matching]) == "working")
+        #expect(HerdrAgentPane.status(for: piSession, in: [matching, matching]) == nil)
+    }
+
+    @Test func invalidPollIsDifferentFromNoPanes() {
+        #expect(HerdrAgentListParser.snapshot(data: Data("{}".utf8)) == nil)
+        let empty = Data(#"{"result":{"agents":[]}}"#.utf8)
+        #expect(HerdrAgentListParser.snapshot(data: empty) == [])
+    }
+
+    @Test func copilotIsNotPi() {
+        let json = """
+            {"result":{"agents":[{"pane_id":"1","agent":"copilot","agent_session":{"kind":"id","value":"x"}}]}}
+            """
+        let panes = HerdrAgentListParser.parse(data: Data(json.utf8))
+        #expect(panes.first?.session?.host == .generic)
+    }
+}
