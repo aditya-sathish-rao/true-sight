@@ -1,44 +1,88 @@
-# Surge
+<p align="center">
+  <img src="App/SurgeMenuBarApp/Brand/AppIcon.svg" width="128" alt="Surge app icon">
+</p>
 
-A native macOS menu bar app and desktop widget for live multi-agent swarms. Watch what your coding agents are doing right now - which ones are working, waiting on you, or stalled, how full each context window is, how fast tokens are flowing, and what today's run costs.
+<h1 align="center">Surge</h1>
 
-<!-- Add docs/media or GitHub asset URLs here before release -->
-<!--
-![Surge 10-second demo](docs/media/demo.gif)
+<p align="center">
+  A native macOS menu bar app and desktop widget for live multi-agent swarms.<br>
+  See which agents are working, waiting on you, stalled or finished - without leaving your menu bar.
+</p>
 
-| Light | Dark |
-| --- | --- |
-| ![Surge Light](docs/media/popover-light.png) | ![Surge Dark](docs/media/popover-dark.png) |
--->
+<p align="center">
+  <a href="#what-surge-shows">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#privacy--security">Privacy</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/aditya-sathish-rao/surge/actions/workflows/ci.yml"><img src="https://github.com/aditya-sathish-rao/surge/actions/workflows/ci.yml/badge.svg?branch=main&event=push" alt="CI status"></a>
+  <a href="#platform"><img src="https://img.shields.io/badge/macOS-14%2B-black" alt="macOS 14 or newer"></a>
+  <a href="#platform"><img src="https://img.shields.io/badge/Swift-6-orange" alt="Swift 6"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License Apache 2.0"></a>
+</p>
 
 > Status: in progress. The app, the widget and the six Swift packages are implemented and working. What remains is polish, end-to-end hardening and packaging. See [`tasks/`](tasks/).
 
-## What Surge supports today
-
-- **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity, and pi, including sub-agent trees.
-- **Six-state status model**: Working, Waiting for you, Stalled, Finished, Failed and Idle, plus Compacting, Cancelled, Inactive and No signal. Finished is green and only appears on a host-confirmed success; an ordinary turn end settles to Idle. Waiting from a blocked Herdr agent shows amber and notifies.
-- **Direct session navigation**: every row offers the most precise verified destination: a Codex Desktop thread by `codex://threads/<thread-id>`, a unique Herdr pane matched by its native `agent_session` reference, a verified parent session, a known running host app, then the project folder. A folder, pane title or provider alone never identifies a session.
-- **Local pass-through proxy**: DeepSeek and OpenRouter workers via `127.0.0.1:8899` with exact routed model IDs and per-key caps.
-- **Native macOS Light and Dark mode**: Adaptive menu bar popover, floating panel, and desktop widgets.
-- **Desktop widgets**: Small, Medium, and Large "Surge" widgets backed by a debounced snapshot.
+Surge watches what your coding agents are doing right now: which ones are working, waiting on you, stalled or finished, how full each context window is, how fast tokens are flowing, and what today's run costs. It reads existing transcripts and local agent state as well as a local pass-through proxy. No hooks or harness configuration changes are required.
 
 **What it is not**: Surge is not a 100-provider billing dashboard. It is built specifically for watching live multi-agent swarms from one native macOS window.
 
-## Privacy & Security
+## What Surge shows
 
-> - **Keychain-only keys**: API keys live in the macOS Keychain, never in plist files, UserDefaults, or disk logs.
-> - **`127.0.0.1`-only proxy**: The local pass-through proxy binds exclusively to loopback and is never reachable from the network.
-> - **Zero prompt/response text decoded or stored**: Transcript `Decodable` structs and proxy parsers only read metadata, token counts, model names, and timestamps; message content never enters memory or disk.
-> - **Apache 2.0**: Open-source licensed under Apache 2.0.
+Every surface reads from the same state and the same design system.
 
-### What Surge reads vs. never reads
-
-| What Surge reads | What Surge never reads |
+| Surface | What it is |
 | --- | --- |
-| Token counts (input, output, cache hit/miss) | Prompt text or system instructions |
-| Model IDs, timestamps, and harness versions | Assistant responses or reasoning traces |
-| Project workspace paths and session/parent IDs | Tool call arguments, file contents, or command output |
-| Prepaid balance endpoints (for configured keys) | Unconfigured provider accounts or third-party telemetry |
+| Menu bar item | One compact template glyph: `exclamationmark.triangle.fill` when any agent needs you, otherwise `bolt.fill`. Its VoiceOver label speaks the running agents, how many need you, and today's spend. Never animates. |
+| Popover and panel | A 360pt dashboard with native macOS Light and Dark themes and three tabs: Agents, Usage and Spend. Drag it off the menu bar to detach it as a floating panel. |
+| Desktop widget | One widget, "Surge", in Small, Medium and Large, adapting to Light and Dark appearances. Small answers "is anything wrong?". Medium lists the four most urgent agents plus plans/balances. Large shows the full agent tree, a 7-day spend chart and plans/balances. |
+| Notifications | Opt-in only, apart from "waiting for you" and an empty balance. Routine state never notifies. |
+
+### Agents and harnesses
+
+- **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity and pi, including sub-agent trees.
+- **Six-state status model**: Working, Waiting for you, Stalled, Finished, Failed and Idle, plus Compacting, Cancelled, Inactive and No signal. Finished is green and only appears on a host-confirmed success; an ordinary turn end settles to Idle. A structured question or a verified blocked Herdr pane can raise Waiting for you.
+- **Structured question detection**: Surge reads calls such as `AskUserQuestion`, `request_user_input`, `ask_question` and `ask_user_question`. A matching reply or newer activity clears the wait. A verified Herdr pane can also report a blocked prompt. A missing pane retires a wait raised by Herdr. A failed poll leaves the state unchanged.
+- **Confirmed outcomes**: Codex `task_complete` and Claude Code `result` with subtype `success` confirm completion. Explicit outcomes are preserved even when token usage is missing. Replayed events cannot overwrite confirmed outcomes. Resuming work starts a fresh stall window without adding tokens.
+- **Direct session navigation**: every row offers the most precise verified destination: a Codex Desktop thread by `codex://threads/<thread-id>`, a unique Herdr pane matched by its native `agent_session` reference, a verified parent session, a known running host app, then the project folder. A folder, pane title or provider alone never identifies a session.
+- **Provider-independent rules**: these rules work independently of the underlying AI provider, including DeepSeek and OpenRouter.
+
+Ordinary pi stops, Antigravity planner responses without tool calls and Claude Code turn endings settle to Idle. A proxy-only request supplies usage, so Surge cannot infer a permission prompt or successful assignment from it. A question written only as prose is invisible to Surge. pi and Antigravity still lack a reliable assignment-success signal in their existing transcripts, so ordinary turn endings remain Idle.
+
+### Agent states
+
+Every agent is in exactly one state. Each state is carried by a symbol, a word and a meter treatment, so it reads without colour.
+
+| State | Meaning |
+| --- | --- |
+| Working | Recent activity or resumed work within the stall threshold (120 seconds by default, configurable per model) |
+| Waiting for you | Blocked on a permission prompt or a question |
+| Stalled | The agent remained Working without new evidence of progress for at least the threshold |
+| Finished | The harness explicitly reported success |
+| Failed | The harness reported a run error |
+| Cancelled | The harness reported an interruption or cancellation |
+| Compacting | Context is being summarised |
+| Idle | Session open, nothing requested |
+| Inactive | No new activity past the idle timeout, shown for 10 minutes |
+| No signal | The proxy is down or logs are unreadable |
+
+Sub-agents sit under their parent and never change the parent's state. Workspaces and agents that need attention always sort first.
+
+### Usage, spend and balances
+
+- Active agents and sub-agents, grouped by project workspace
+- Token throughput: input, output and cache hit and miss
+- Context window usage per agent, shown on the Fuse meter with markers at 70% and 90%
+- Estimated spend per agent and workspace, calculated locally from a bundled pricing table
+- Prepaid balance per provider account (DeepSeek and OpenRouter), polled every 60 seconds, plus subscription plan windows (Claude, Codex, Antigravity) showing burn and headroom against a budget you set
+
+### Local proxy
+
+DeepSeek and OpenRouter workers can route through a local pass-through proxy at `127.0.0.1:8899`, with exact routed model IDs and per-key caps. Point a worker at the proxy by setting its base URL, for example `OPENAI_BASE_URL=http://127.0.0.1:8899/deepseek` or `http://127.0.0.1:8899/openrouter`. The proxy forwards the worker's own credentials untouched and only reads the usage figures from the response.
 
 ## Install
 
@@ -61,44 +105,27 @@ make release
 
 `make release` builds a Release `Surge.app`, wraps it in `build/Surge-<version>.dmg` and prints the SHA-256. Set `DEVELOPER_ID_APP` to sign with a Developer ID, and `NOTARY_PROFILE` to notarize and staple the DMG. Development builds stay unsigned until the MVP. The Homebrew Cask that installs a published DMG lives in `Casks/surge.rb`; replace its `sha256 :no_check` with the printed SHA-256 when tagging a release.
 
+## Privacy & Security
+
+Surge is local-first. It reads metadata from local transcripts and a loopback-only proxy, and keeps API keys in the macOS Keychain.
+
+> - **Keychain-only keys**: API keys live in the macOS Keychain, never in plist files, UserDefaults, or disk logs.
+> - **`127.0.0.1`-only proxy**: The local pass-through proxy binds exclusively to loopback and is never reachable from the network.
+> - **Zero prompt/response text decoded or stored**: Transcript and proxy parsers use metadata such as tool names, call IDs, token counts, model names and timestamps. They skip message text, arguments and tool output.
+> - **Apache 2.0**: Open-source licensed under Apache 2.0.
+
+### What Surge reads vs. never reads
+
+| What Surge reads | What Surge never reads |
+| --- | --- |
+| Token counts (input, output, cache hit/miss) | Prompt text or system instructions |
+| Model IDs, timestamps, and harness versions | Assistant responses or reasoning traces |
+| Project workspace paths and session/parent IDs | Tool call arguments, file contents, or command output |
+| Prepaid balance endpoints (for configured keys) | Unconfigured provider accounts or third-party telemetry |
+
 ## Platform
 
 Surge is a **macOS 14 (Sonoma) or later** app, written in Swift 6 and SwiftUI. It is not an iOS or iPadOS app. It is distributed outside the Mac App Store because it needs direct access to local harness directories (such as `~/.claude`) and the local process table, which the App Sandbox does not allow.
-
-## What it shows
-
-Every surface reads from the same state and the same design system.
-
-| Surface | What it is |
-| --- | --- |
-| Menu bar item | One compact template glyph: `exclamationmark.triangle.fill` when any agent needs you, otherwise `bolt.fill`. Its VoiceOver label speaks the running agents, how many need you, and today's spend. Never animates. |
-| Popover and panel | A 360pt dashboard with native macOS Light and Dark themes and three tabs: Agents, Usage and Spend. Drag it off the menu bar to detach it as a floating panel. |
-| Desktop widget | One widget, "Surge", in Small, Medium and Large, adapting to Light and Dark appearances. Small answers "is anything wrong?". Medium lists the four most urgent agents plus plans/balances. Large shows the full agent tree, a 7-day spend chart and plans/balances. |
-| Notifications | Opt-in only, apart from "waiting for you" and an empty balance. Routine state never notifies. |
-
-### Metrics
-
-- Active agents and sub-agents, grouped by project workspace
-- Token throughput: input, output and cache hit and miss
-- Context window usage per agent, shown on the Fuse meter with markers at 70% and 90%
-- Estimated spend per agent and workspace, calculated locally from a bundled pricing table
-- Prepaid balance per provider account (DeepSeek and OpenRouter), polled every 60 seconds, plus subscription plan windows (Claude, Codex, Antigravity) showing burn and headroom against a budget you set
-
-### Agent states
-
-Every agent is in exactly one state. Each state is carried by a symbol, a word and a meter treatment, so it reads without colour.
-
-| State | Meaning |
-| --- | --- |
-| Working | Tokens flowing within the stall threshold (120s by default, configurable per model) |
-| Waiting for you | Blocked on a permission prompt or a question |
-| Possibly stalled | No tokens for longer than the threshold and not waiting for you |
-| Compacting | Context is being summarised |
-| Idle | Session open, nothing requested |
-| Inactive | No new activity past the idle timeout, shown for 10 minutes |
-| No signal | The proxy is down or logs are unreadable |
-
-Sub-agents sit under their parent and never change the parent's state. Workspaces and agents that need attention always sort first.
 
 ## How it works
 
@@ -118,7 +145,6 @@ Pipelines A, B, C -> SurgeStateStore (actor) -> menu bar and popover (live, in-p
 
 - Menu bar and popover are fully live. They observe the state store directly, with no polling.
 - The widget is a separate process with a system refresh budget. It only reads a small snapshot file the app writes to `~/Library/Application Support/Surge/snapshot.json`; once a signed build has the App Group entitlement the same file moves to the App Group container. Snapshot writes are debounced to every 5 seconds and widget reloads to at most once a minute. Running timers such as "Possibly stalled 3m 14s" tick on their own, and the widget says "Updated 2 min ago" when data is more than 5 minutes old.
-- Point a worker at the proxy by setting its base URL, for example `OPENAI_BASE_URL=http://127.0.0.1:8899/deepseek` or `http://127.0.0.1:8899/openrouter`. The proxy forwards the worker's own credentials untouched and only reads the usage figures from the response.
 
 ### Swift packages
 
@@ -134,19 +160,6 @@ Each package is a hard compile boundary with its own tests.
 | `SurgeStateStore` | The actor that merges all pipelines, detects stalls, sorts and totals |
 | `SurgeMenuBarApp` | App target: menu bar, settings, shortcut, notifications, snapshot writer |
 | `SurgeWidget` | Widget extension target, reads the snapshot only |
-
-## Documentation
-
-All product and engineering requirements live in [`docs/`](docs/). These files are read-only for every contributor and agent. See [Contributing](#contributing).
-
-| File | Purpose |
-| --- | --- |
-| [`docs/Surge_PRD.docx`](docs/Surge_PRD.docx) | Product requirements: scope, behaviour, surfaces, definition of done |
-| [`docs/Surge_TRD.docx`](docs/Surge_TRD.docx) | Technical requirements: architecture, packages, data model, testing, build plan |
-| [`docs/surge-design-system.html`](docs/surge-design-system.html) | Visual and interaction reference |
-| [`docs/surge.pdf`](docs/surge.pdf) | Original architecture blueprint |
-
-Where documents disagree, the PRD wins. The TRD covers architecture where the PRD is silent, and the design file (v0.2) is the only visual and interaction reference. The menu bar itself is one compact template glyph; its accessibility label describes the running agents, how many need you, and today's spend.
 
 ## Development
 
@@ -213,6 +226,19 @@ make lint    # SwiftLint and swift-format, zero warnings allowed
 make format  # apply swift-format
 ```
 
+## Documentation
+
+All product and engineering requirements live in [`docs/`](docs/). These files are read-only for every contributor and agent. See [Contributing](#contributing).
+
+| File | Purpose |
+| --- | --- |
+| [`docs/Surge_PRD.docx`](docs/Surge_PRD.docx) | Product requirements: scope, behaviour, surfaces, definition of done |
+| [`docs/Surge_TRD.docx`](docs/Surge_TRD.docx) | Technical requirements: architecture, packages, data model, testing, build plan |
+| [`docs/surge-design-system.html`](docs/surge-design-system.html) | Visual and interaction reference |
+| [`docs/surge.pdf`](docs/surge.pdf) | Original architecture blueprint |
+
+Where documents disagree, the PRD wins. The TRD covers architecture where the PRD is silent, and the design file (v0.2) is the only visual and interaction reference. The menu bar itself is one compact template glyph; its accessibility label describes the running agents, how many need you, and today's spend.
+
 ## Contributing
 
 The full rules are in [`AGENTS.md`](AGENTS.md). To add support for a new coding harness, see [`CONTRIBUTING-ADAPTERS.md`](CONTRIBUTING-ADAPTERS.md).
@@ -224,3 +250,11 @@ In short:
 - Test business logic through public behaviour, not code structure.
 - Commit messages are short, plain English about what changed and why. No co-author lines, no tool attribution.
 - Code must follow the three skills above and pass lint with no warnings.
+
+## License
+
+[Apache 2.0](LICENSE).
+
+<p align="center">
+  <sub>Built with SwiftUI for macOS.</sub>
+</p>
