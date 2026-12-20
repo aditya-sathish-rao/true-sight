@@ -1,4 +1,5 @@
 import Foundation
+import SurgeCore
 
 /// The part of one transcript JSON line the tailer reads.
 ///
@@ -25,6 +26,10 @@ struct TranscriptRecord: Decodable {
     let totalCostUSD: Double?
     /// True when the harness could not price every turn it counted, so its total is not trusted.
     let hasUnknownModelCost: Bool?
+    /// The result record's own subtype, when this line is a result.
+    let subtype: String?
+    /// True when the harness reports the result as an error.
+    let isError: Bool?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -38,6 +43,8 @@ struct TranscriptRecord: Decodable {
         case version
         case totalCostUSD
         case hasUnknownModelCost
+        case subtype
+        case isError
     }
 
     /// The metadata and numbers one line contributes, if any.
@@ -46,6 +53,8 @@ struct TranscriptRecord: Decodable {
         let turn: ParsedTurn?
         /// The harness's running cost when this line carried one.
         let harnessCostUSD: Double?
+        /// A host-confirmed run outcome, when this line carried one.
+        let outcome: SourceOutcome?
     }
 
     struct ParsedTurn {
@@ -63,7 +72,20 @@ struct TranscriptRecord: Decodable {
             // The harness's own running total. It is computed at Anthropic list prices, so it is
             // only the bill when Anthropic is the account that pays.
             let reported = hasUnknownModelCost == true ? nil : totalCostUSD
-            return ParsedEntry(projectPath: workingDirectory, turn: nil, harnessCostUSD: reported)
+            return ParsedEntry(
+                projectPath: workingDirectory,
+                turn: nil,
+                harnessCostUSD: reported,
+                outcome: nil
+            )
+        }
+        if type == "result" {
+            return ParsedEntry(
+                projectPath: workingDirectory,
+                turn: nil,
+                harnessCostUSD: nil,
+                outcome: hostOutcome
+            )
         }
         guard
             type == "assistant",
@@ -74,7 +96,12 @@ struct TranscriptRecord: Decodable {
             !model.isEmpty,
             model != TranscriptRecord.syntheticModel
         else {
-            return ParsedEntry(projectPath: workingDirectory, turn: nil, harnessCostUSD: nil)
+            return ParsedEntry(
+                projectPath: workingDirectory,
+                turn: nil,
+                harnessCostUSD: nil,
+                outcome: nil
+            )
         }
         return ParsedEntry(
             projectPath: workingDirectory,
@@ -87,8 +114,26 @@ struct TranscriptRecord: Decodable {
                 occurredAt: timestamp.flatMap(TranscriptTimestamp.parse),
                 awaitsUser: message.stopReason == "end_turn" && isSidechain != true
             ),
-            harnessCostUSD: nil
+            harnessCostUSD: nil,
+            outcome: nil
         )
+    }
+
+    /// Only an explicit result verifies success, failure or cancellation. An assistant end_turn is
+    /// a normal end of turn and settles to Idle instead.
+    private var hostOutcome: SourceOutcome? {
+        let occurredAt = timestamp.flatMap(TranscriptTimestamp.parse)
+        let normalized = subtype?.lowercased() ?? ""
+        if isError == true || normalized.contains("error") {
+            return SourceOutcome(kind: .failed, occurredAt: occurredAt)
+        }
+        if normalized.contains("interrupt") || normalized.contains("cancel") {
+            return SourceOutcome(kind: .cancelled, occurredAt: occurredAt)
+        }
+        if normalized == "success" {
+            return SourceOutcome(kind: .succeeded, occurredAt: occurredAt)
+        }
+        return nil
     }
 
     private var workingDirectory: String? {

@@ -16,8 +16,8 @@ A native macOS menu bar app and desktop widget for live multi-agent swarms. Watc
 ## What Surge supports today
 
 - **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity, and pi, including sub-agent trees.
-- **Provisional status signals**: host-reported waiting status shows Waiting for you and notifies; ordinary transcript turn ends settle to Idle instead of raising attention.
-- **Open App or Reveal Working Directory**: a row action opens the host app Surge can identify (Antigravity, or the single running terminal or IDE) and otherwise reveals the project folder. It never guesses a specific tab, pane or window.
+- **Six-state status model**: Working, Waiting for you, Stalled, Finished, Failed and Idle, plus Compacting, Cancelled, Inactive and No signal. Finished is green and only appears on a host-confirmed success; an ordinary turn end settles to Idle. Waiting from a blocked Herdr agent shows amber and notifies.
+- **Direct session navigation**: every row offers the most precise verified destination: a Codex Desktop thread by `codex://threads/<thread-id>`, a unique Herdr pane matched by its native `agent_session` reference, a verified parent session, a known running host app, then the project folder. A folder, pane title or provider alone never identifies a session.
 - **Local pass-through proxy**: DeepSeek and OpenRouter workers via `127.0.0.1:8899` with exact routed model IDs and per-key caps.
 - **Native macOS Light and Dark mode**: Adaptive menu bar popover, floating panel, and desktop widgets.
 - **Desktop widgets**: Small, Medium, and Large "Surge" widgets backed by a debounced snapshot.

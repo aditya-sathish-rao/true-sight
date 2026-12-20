@@ -7,7 +7,10 @@ enum AgentPhase: Equatable {
     case waitingForYou
     case compacting
     case idle(since: Date)
-    case done
+    case finished(since: Date)
+    case failed(since: Date)
+    case cancelled(since: Date)
+    case inactive(since: Date?)
     case noSignal
 }
 
@@ -38,6 +41,7 @@ struct AgentRecord: Equatable {
     var lastTokenAt: Date
     var doneAt: Date?
     var parentSessionID: String?
+    var nativeSession: NativeSessionReference?
     var isTopLevel: Bool
     var harness: HarnessIdentity?
     /// Which account pays for this agent's work, once one is resolved. A sub-agent inherits its
@@ -75,8 +79,14 @@ struct AgentRecord: Equatable {
             return .compacting
         case .idle(let since):
             return .idle(since: since)
-        case .done:
-            return .done
+        case .finished(let since):
+            return .finished(since: since)
+        case .failed(let since):
+            return .failed(since: since)
+        case .cancelled(let since):
+            return .cancelled(since: since)
+        case .inactive(let since):
+            return .inactive(since: since)
         case .noSignal:
             return .noSignal
         }
@@ -124,6 +134,8 @@ struct AgentRecord: Equatable {
             lastTokenAt: lastTokenAt,
             harness: harness,
             billingAccount: billingAccount,
+            nativeSession: nativeSession,
+            parentSessionID: parentSessionID,
             countsFromStart: countsFromStart,
             isReplaying: isReplaying
         )

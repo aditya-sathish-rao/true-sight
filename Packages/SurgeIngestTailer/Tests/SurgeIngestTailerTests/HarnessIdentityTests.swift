@@ -48,7 +48,7 @@ struct HarnessIdentityTests {
         let recorder = EventRecorder(tailer.events())
         defer { Task { await tailer.shutdown() } }
         await tailer.refresh()
-        _ = await recorder.wait(forCount: 2)
+        _ = await recorder.wait(forCount: 4)
 
         let childDescriptor = try #require(
             appeared(in: recorder.recordedEvents()).first { $0.id == "agent-a1" }
@@ -86,7 +86,7 @@ struct HarnessIdentityTests {
         let recorder = EventRecorder(tailer.events())
         defer { Task { await tailer.shutdown() } }
         await tailer.refresh()
-        _ = await recorder.wait(forCount: 3)
+        _ = await recorder.wait(forCount: 5)
 
         let sideDescriptors = appeared(in: recorder.recordedEvents()).filter { $0.id == "side-1" }
         #expect(try #require(sideDescriptors.last).parentSessionID == "parent-1")
@@ -208,7 +208,7 @@ struct HarnessIdentityTests {
         let recorder = EventRecorder(tailer.events())
         defer { Task { await tailer.shutdown() } }
         await tailer.refresh()
-        _ = await recorder.wait(forCount: 1)
+        _ = await recorder.wait(forCount: 2)
 
         #expect(turns(in: recorder.recordedEvents()).first?.harnessReportedCostUSD == nil)
     }

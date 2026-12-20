@@ -10,29 +10,35 @@ struct AgentLocation {
 extension SurgeStateStore {
     // MARK: - Pipeline events
 
+    private static func makeRecord(from descriptor: SessionDescriptor) -> AgentRecord {
+        AgentRecord(
+            id: descriptor.id,
+            provider: descriptor.provider,
+            modelName: descriptor.modelName,
+            phase: .working,
+            phaseChangedAt: descriptor.occurredAt,
+            inputTokens: 0,
+            outputTokens: 0,
+            cacheHitTokens: 0,
+            currentContextTokens: 0,
+            maxContextWindow: descriptor.maxContextWindow,
+            lastTokenAt: descriptor.occurredAt,
+            doneAt: nil,
+            parentSessionID: descriptor.parentSessionID,
+            nativeSession: descriptor.nativeSession,
+            isTopLevel: descriptor.parentSessionID == nil,
+            harness: descriptor.harness
+        )
+    }
+
     func merge(session descriptor: SessionDescriptor) {
         let existing = agentLocation(forID: descriptor.id)
         let previous = existing?.agent
-        var agent =
-            existing?.agent
-            ?? AgentRecord(
-                id: descriptor.id,
-                provider: descriptor.provider,
-                modelName: descriptor.modelName,
-                phase: .working,
-                phaseChangedAt: descriptor.occurredAt,
-                inputTokens: 0,
-                outputTokens: 0,
-                cacheHitTokens: 0,
-                currentContextTokens: 0,
-                maxContextWindow: descriptor.maxContextWindow,
-                lastTokenAt: descriptor.occurredAt,
-                doneAt: nil,
-                parentSessionID: descriptor.parentSessionID,
-                isTopLevel: descriptor.parentSessionID == nil,
-                harness: descriptor.harness
-            )
+        var agent = existing?.agent ?? Self.makeRecord(from: descriptor)
         if let harness = descriptor.harness { agent.harness = harness }
+        if let nativeSession = descriptor.nativeSession, !nativeSession.value.isEmpty {
+            agent.nativeSession = nativeSession
+        }
         agent.countsFromStart = descriptor.countsFromStart
         agent.isReplaying = descriptor.isReplay
         // A sub-agent transcript names its parent, so it is never a peer of the session that
@@ -127,11 +133,34 @@ extension SurgeStateStore {
     func merge(sessionEnded sessionID: String, at occurredAt: Date) {
         guard let location = agentLocation(forID: sessionID) else { return }
         var agent = location.agent
-        guard agent.phase != .waitingForYou else { return }
+        switch agent.phase {
+        case .waitingForYou, .finished, .failed, .cancelled, .inactive:
+            return
+        default:
+            break
+        }
         guard occurredAt >= agent.phaseChangedAt else { return }
-        agent.phase = .done
+        agent.phase = .inactive(since: occurredAt)
         agent.phaseChangedAt = occurredAt
         agent.doneAt = occurredAt
+        replace(agent, at: location.projectPath)
+    }
+
+    /// Applies a host's explicit run verdict. Only newer evidence may move the phase.
+    func merge(outcome: RunOutcome) {
+        guard let location = agentLocation(forID: outcome.sessionID) else { return }
+        var agent = location.agent
+        guard outcome.occurredAt >= agent.phaseChangedAt else { return }
+        switch outcome.kind {
+        case .succeeded:
+            agent.phase = .finished(since: outcome.occurredAt)
+        case .failed:
+            agent.phase = .failed(since: outcome.occurredAt)
+        case .cancelled:
+            agent.phase = .cancelled(since: outcome.occurredAt)
+        }
+        agent.phaseChangedAt = outcome.occurredAt
+        agent.doneAt = outcome.occurredAt
         replace(agent, at: location.projectPath)
     }
 
@@ -237,26 +266,38 @@ extension SurgeStateStore {
         guard let location = agentLocation(forID: agentID) else { return }
         var agent = location.agent
         guard occurredAt >= agent.phaseChangedAt else { return }
-        switch status {
-        case .working:
-            agent.phase = .working
-            agent.doneAt = nil
-        case .waitingForYou:
-            agent.phase = .waitingForYou
-        case .compacting:
-            agent.phase = .compacting
-        case .idle(let since):
-            agent.phase = .idle(since: since)
-        case .done:
-            agent.phase = .done
+        if let terminal = Self.terminalPhase(for: status) {
+            agent.phase = terminal
             agent.doneAt = occurredAt
-        case .noSignal:
-            agent.phase = .noSignal
-        case .stalled:
+        } else if let active = Self.activePhase(for: status) {
+            agent.phase = active
+            if case .working = active { agent.doneAt = nil }
+        } else {
             return
         }
         agent.phaseChangedAt = occurredAt
         replace(agent, at: location.projectPath)
+    }
+
+    private static func terminalPhase(for status: AgentStatus) -> AgentPhase? {
+        switch status {
+        case .finished(let since): .finished(since: since)
+        case .failed(let since): .failed(since: since)
+        case .cancelled(let since): .cancelled(since: since)
+        case .inactive(let since): .inactive(since: since)
+        default: nil
+        }
+    }
+
+    private static func activePhase(for status: AgentStatus) -> AgentPhase? {
+        switch status {
+        case .working: .working
+        case .waitingForYou: .waitingForYou
+        case .compacting: .compacting
+        case .idle(let since): .idle(since: since)
+        case .noSignal: .noSignal
+        default: nil
+        }
     }
 
     // MARK: - Records

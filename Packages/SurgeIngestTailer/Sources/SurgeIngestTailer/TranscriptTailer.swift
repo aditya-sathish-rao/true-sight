@@ -156,6 +156,10 @@ public actor TranscriptTailer: SessionTailing {
         var projectPath: String?
         var provider = adapter.info.provider
         var harnessVersion: String?
+        var nativeSession = Self.defaultNativeSession(
+            kind: adapter.info.kind,
+            sessionID: file.sessionID
+        )
         // Sessions resumed from EOF or a checkpoint skip line 1, where pi and Codex record `cwd`.
         // Seed metadata from the first line without emitting any turn.
         if offset > 0 {
@@ -167,6 +171,9 @@ public actor TranscriptTailer: SessionTailing {
                     provider = entryProvider
                 }
                 harnessVersion = entry.harnessVersion
+                if let recorded = entry.nativeSession, !recorded.value.isEmpty {
+                    nativeSession = recorded
+                }
             }
         }
         return FileState(
@@ -177,6 +184,7 @@ public actor TranscriptTailer: SessionTailing {
             parentSessionID: file.parentSessionID,
             projectPath: projectPath,
             harnessVersion: harnessVersion,
+            nativeSession: nativeSession,
             modelContextWindow: nil,
             lastModelName: nil,
             reader: reader,
@@ -192,6 +200,22 @@ public actor TranscriptTailer: SessionTailing {
             appearanceDirty: false,
             replaying: offset == 0
         )
+    }
+
+    /// A source's own file identity is the native reference until a record names a better one.
+    static func defaultNativeSession(
+        kind: TranscriptSourceKind,
+        sessionID: String
+    ) -> NativeSessionReference? {
+        guard !sessionID.isEmpty else { return nil }
+        let host: NativeSessionReference.Host
+        switch kind {
+        case .claudeCode: host = .claudeCode
+        case .piAgent: host = .piAgent
+        case .codex: host = .codexCLI
+        case .antigravity: host = .antigravity
+        }
+        return NativeSessionReference(host: host, kind: .id, value: sessionID)
     }
 
     private static func firstLine(of url: URL) -> Data? {

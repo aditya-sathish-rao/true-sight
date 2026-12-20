@@ -39,7 +39,7 @@ struct AgentRowPresentationTests {
         #expect(
             presentation.accessibilityLabel
                 == "DeepSeek Reasoner, sub-agent of Claude Sonnet, surge-widget, DeepSeek. "
-                + "Possibly stalled 3m 14s. Context 41 percent."
+                + "Stalled 3m 14s. Context 41 percent."
         )
     }
 
@@ -78,14 +78,14 @@ struct AgentRowPresentationTests {
         let stalled = UITestFixtures.agent(status: .stalled(since: UITestFixtures.now.addingTimeInterval(-194)))
         let waiting = UITestFixtures.agent(status: .waitingForYou)
         let idle = UITestFixtures.agent(status: .idle(since: UITestFixtures.now.addingTimeInterval(-240)))
-        let done = UITestFixtures.agent(status: .done)
+        let done = UITestFixtures.agent(status: .inactive(since: nil))
         let compacting = UITestFixtures.agent(status: .compacting)
         let noSignal = UITestFixtures.agent(status: .noSignal)
 
         #expect(
             AgentRowPresentation.trailingText(
                 for: stalled.status, tokensPerSecond: nil, now: UITestFixtures.now, lastActivityAt: stalled.lastTokenAt
-            ) == "Possibly stalled 3m 14s")
+            ) == "Stalled 3m 14s")
         #expect(
             AgentRowPresentation.trailingText(
                 for: waiting.status, tokensPerSecond: nil, now: UITestFixtures.now, lastActivityAt: waiting.lastTokenAt

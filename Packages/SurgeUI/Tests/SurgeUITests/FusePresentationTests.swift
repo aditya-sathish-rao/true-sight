@@ -56,7 +56,7 @@ struct FusePresentationTests {
         #expect(presentation.state == .tripped)
         #expect(presentation.isTripped)
         #expect(presentation.fillRatio == 0.75)
-        #expect(presentation.label == "Possibly stalled 3m 14s")
+        #expect(presentation.label == "Stalled 3m 14s")
         #expect(presentation.contextLabel == "75% · High")
         #expect(presentation.contextClause == "Context 75 percent, high")
     }
@@ -138,7 +138,7 @@ struct FusePresentationTests {
             (.stalled(since: UITestFixtures.now.addingTimeInterval(-194)), true),
             (.compacting, false),
             (.idle(since: UITestFixtures.now.addingTimeInterval(-240)), false),
-            (.done, false),
+            (.inactive(since: nil), false),
             (.noSignal, false),
         ]
 

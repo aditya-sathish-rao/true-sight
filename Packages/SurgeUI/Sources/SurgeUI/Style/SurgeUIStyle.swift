@@ -95,14 +95,19 @@ enum SurgeUIFont {
 
 /// The single place a status hue reaches a view.
 enum SurgeUIStatusStyle {
-    /// Waiting for you owns orange, stalled owns coral, and a healthy agent uses primary ink.
+    /// Waiting owns amber, stalled owns coral, failed owns red, finished owns green. Working and
+    /// quiet states use neutral ink.
     static func color(for status: AgentStatus, scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
         switch status {
         case .waitingForYou:
             SurgeColors.caution(for: scheme)
         case .stalled:
             SurgeColors.alert(for: scheme)
-        case .compacting, .done, .noSignal:
+        case .failed:
+            SurgeColors.danger(for: scheme)
+        case .finished:
+            SurgeColors.green(for: scheme)
+        case .compacting, .cancelled, .inactive, .noSignal:
             SurgeInk.secondary(for: scheme, contrast: contrast)
         case .idle:
             SurgeInk.tertiary(for: scheme, contrast: contrast)
@@ -117,6 +122,8 @@ enum SurgeUIStatusStyle {
             SurgeColors.caution(for: scheme).opacity(SurgeUIStyle.rowTintOpacity)
         case .stalled:
             SurgeColors.alert(for: scheme).opacity(SurgeUIStyle.rowTintOpacity)
+        case .failed:
+            SurgeColors.danger(for: scheme).opacity(SurgeUIStyle.rowTintOpacity)
         default:
             nil
         }

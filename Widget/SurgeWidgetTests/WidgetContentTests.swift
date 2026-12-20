@@ -128,10 +128,10 @@ struct WidgetContentTests {
     @Test func aRowShowsThePRDStateLabel() {
         #expect(WidgetStatusWording.label(.working) == "Working")
         #expect(WidgetStatusWording.label(.waitingForYou) == "Waiting for you")
-        #expect(WidgetStatusWording.label(.stalled(since: WidgetTestFixtures.now)) == "Possibly stalled")
+        #expect(WidgetStatusWording.label(.stalled(since: WidgetTestFixtures.now)) == "Stalled")
         #expect(WidgetStatusWording.label(.idle(since: WidgetTestFixtures.now)) == "Idle")
         #expect(WidgetStatusWording.label(.compacting) == "Compacting")
-        #expect(WidgetStatusWording.label(.done) == "Inactive")
+        #expect(WidgetStatusWording.label(.inactive(since: nil)) == "Inactive")
         #expect(WidgetStatusWording.label(.noSignal) == "No signal")
     }
 

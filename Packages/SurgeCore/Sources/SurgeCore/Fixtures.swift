@@ -109,7 +109,7 @@ public enum SurgeFixtures {
             id: "session-docs-claude",
             provider: "anthropic",
             modelName: "claude-sonnet",
-            status: .done,
+            status: .inactive(since: referenceDate.addingTimeInterval(-600)),
             inputTokens: 121_000,
             outputTokens: 26_000,
             cacheHitTokens: 210_000,

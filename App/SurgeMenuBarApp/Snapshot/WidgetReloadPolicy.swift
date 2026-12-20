@@ -13,7 +13,8 @@ struct WidgetReloadPolicy: Equatable {
         case working
         case waiting
         case stalled
-        case done
+        case finished
+        case failed
         case other
 
         init(_ status: AgentStatus) {
@@ -21,15 +22,16 @@ struct WidgetReloadPolicy: Equatable {
             case .working: self = .working
             case .waitingForYou: self = .waiting
             case .stalled: self = .stalled
-            case .done: self = .done
-            case .compacting, .idle, .noSignal: self = .other
+            case .finished: self = .finished
+            case .failed: self = .failed
+            case .compacting, .idle, .cancelled, .inactive, .noSignal: self = .other
             }
         }
 
-        /// The four states whose crossing is worth waking the widget for.
+        /// The five states whose crossing is worth waking the widget for.
         var isReloadWorthy: Bool {
             switch self {
-            case .working, .waiting, .stalled, .done: true
+            case .working, .waiting, .stalled, .finished, .failed: true
             case .other: false
             }
         }

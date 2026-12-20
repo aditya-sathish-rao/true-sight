@@ -74,23 +74,40 @@ struct CodexReader: TranscriptFileReader {
         }
         switch record.type {
         case "session_meta":
-            if let cwd = record.payload?.cwd, !cwd.isEmpty {
-                projectPath = cwd
-            }
-            if let version = record.payload?.cliVersion, !version.isEmpty {
-                harnessVersion = version
-            }
-            return SourceEntry(projectPath: projectPath, harnessVersion: harnessVersion)
+            return sessionMeta(from: record)
         case "turn_context":
             if let nextModel = record.payload?.model, !nextModel.isEmpty {
                 model = nextModel
             }
             return SourceEntry(projectPath: projectPath, harnessVersion: harnessVersion)
         case "event_msg":
-            if record.payload?.type == "task_complete" {
-                return taskComplete(from: record)
-            }
-            guard record.payload?.type == "token_count" else { return SourceEntry() }
+            return eventMessage(from: record)
+        default:
+            return SourceEntry()
+        }
+    }
+
+    private mutating func sessionMeta(from record: CodexRecord) -> SourceEntry {
+        if let cwd = record.payload?.cwd, !cwd.isEmpty {
+            projectPath = cwd
+        }
+        if let version = record.payload?.cliVersion, !version.isEmpty {
+            harnessVersion = version
+        }
+        return SourceEntry(
+            projectPath: projectPath,
+            harnessVersion: harnessVersion,
+            nativeSession: Self.nativeSession(from: record.payload)
+        )
+    }
+
+    private mutating func eventMessage(from record: CodexRecord) -> SourceEntry {
+        switch record.payload?.type {
+        case "task_complete":
+            return taskComplete(from: record)
+        case "turn_aborted":
+            return turnAborted(from: record)
+        case "token_count":
             return turn(from: record)
         default:
             return SourceEntry()
@@ -220,6 +237,7 @@ struct CodexReader: TranscriptFileReader {
 
     private func taskComplete(from record: CodexRecord) -> SourceEntry {
         guard let modelName = model else { return SourceEntry() }
+        let occurredAt = record.timestamp.flatMap(TranscriptTimestamp.parse)
         return SourceEntry(
             projectPath: projectPath,
             provider: CodexAdapter.provider,
@@ -229,12 +247,34 @@ struct CodexReader: TranscriptFileReader {
                 outputTokens: 0,
                 cacheHitTokens: 0,
                 currentContextTokens: lastContextTokens,
-                occurredAt: record.timestamp.flatMap(TranscriptTimestamp.parse),
+                occurredAt: occurredAt,
                 cost: .unavailable,
-                awaitsUser: true
+                awaitsUser: false
             ),
-            harnessVersion: harnessVersion
+            harnessVersion: harnessVersion,
+            outcome: SourceOutcome(kind: .succeeded, occurredAt: occurredAt)
         )
+    }
+
+    private func turnAborted(from record: CodexRecord) -> SourceEntry {
+        let reason = record.payload?.reason?.lowercased() ?? ""
+        let kind: RunOutcome.Kind =
+            reason.contains("interrupt") || reason.contains("cancel") ? .cancelled : .failed
+        return SourceEntry(
+            projectPath: projectPath,
+            outcome: SourceOutcome(
+                kind: kind,
+                occurredAt: record.timestamp.flatMap(TranscriptTimestamp.parse)
+            )
+        )
+    }
+
+    private static func nativeSession(from payload: CodexPayload?) -> NativeSessionReference? {
+        guard let id = payload?.id, !id.isEmpty else { return nil }
+        let host: NativeSessionReference.Host =
+            payload?.originator?.caseInsensitiveCompare("Codex Desktop") == .orderedSame
+            ? .codexDesktop : .codexCLI
+        return NativeSessionReference(host: host, kind: .id, value: id)
     }
 }
 
@@ -255,6 +295,8 @@ struct CodexPayload: Decodable {
     let cliVersion: String?
     let model: String?
     let info: CodexTokenInfo?
+    let originator: String?
+    let reason: String?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -263,6 +305,8 @@ struct CodexPayload: Decodable {
         case cliVersion = "cli_version"
         case model
         case info
+        case originator
+        case reason
     }
 }
 

@@ -77,7 +77,8 @@ struct ClaudeCodeReader: TranscriptFileReader {
             // Only a sidechain turn names the top-level turn that spawned it. Every other turn's
             // `parentUuid` is simply the previous message.
             parentUUID: record.isSidechain == true ? record.parentUuid : nil,
-            harnessVersion: record.version
+            harnessVersion: record.version,
+            outcome: entry.outcome
         )
         guard let turn = entry.turn else { return metadata }
         let cost =
@@ -103,7 +104,8 @@ struct ClaudeCodeReader: TranscriptFileReader {
             ),
             messageUUID: record.uuid,
             parentUUID: record.isSidechain == true ? record.parentUuid : nil,
-            harnessVersion: record.version
+            harnessVersion: record.version,
+            outcome: entry.outcome
         )
     }
 }

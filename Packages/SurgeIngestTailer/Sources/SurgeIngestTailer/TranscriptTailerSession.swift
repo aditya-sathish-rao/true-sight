@@ -108,6 +108,7 @@ extension TranscriptTailer {
                         transport: state.transport
                     ),
                     parentSessionID: state.parentSessionID,
+                    nativeSession: state.nativeSession,
                     countsFromStart: state.countsFromStart,
                     isReplay: isReplay
                 )

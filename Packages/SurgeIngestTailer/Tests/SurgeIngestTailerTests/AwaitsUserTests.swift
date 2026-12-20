@@ -127,11 +127,20 @@ struct AwaitsUserTests {
         let recorder = EventRecorder(tailer.events())
         await tailer.refresh()
 
-        let events = await recorder.wait(forCount: 3)
+        let events = await recorder.wait(forCount: 4)
         let turnEvents = turns(in: events)
         #expect(turnEvents.count == 2)
         #expect(turnEvents.first?.awaitsUser == false)
-        #expect(turnEvents.last?.awaitsUser == true)
+        #expect(turnEvents.last?.awaitsUser == false)
+        #expect(
+            events.contains {
+                if case .runOutcome(let outcome) = $0 {
+                    outcome.kind == .succeeded && outcome.sessionID == "codex-task-complete"
+                } else {
+                    false
+                }
+            }
+        )
         #expect(turnEvents.last?.inputTokens == 0)
         #expect(turnEvents.last?.outputTokens == 0)
         #expect(turnEvents.last?.cacheHitTokens == 0)

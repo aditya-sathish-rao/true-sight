@@ -42,7 +42,10 @@ struct ModelsTests {
         #expect(AgentStatus.stalled(since: now).needsYou)
         #expect(AgentStatus.compacting.needsYou == false)
         #expect(AgentStatus.idle(since: now).needsYou == false)
-        #expect(AgentStatus.done.needsYou == false)
+        #expect(AgentStatus.finished(since: now).needsYou == false)
+        #expect(AgentStatus.failed(since: now).needsYou)
+        #expect(AgentStatus.cancelled(since: now).needsYou == false)
+        #expect(AgentStatus.inactive(since: nil).needsYou == false)
         #expect(AgentStatus.noSignal.needsYou == false)
 
         #expect(AgentStatus.working.symbol == "bolt.fill")
@@ -50,8 +53,38 @@ struct ModelsTests {
         #expect(AgentStatus.stalled(since: now).symbol == "exclamationmark.triangle.fill")
         #expect(AgentStatus.compacting.symbol == "arrow.down.and.line.horizontal.and.arrow.up")
         #expect(AgentStatus.idle(since: now).symbol == "pause.fill")
-        #expect(AgentStatus.done.symbol == "checkmark")
+        #expect(AgentStatus.finished(since: now).symbol == "checkmark.circle.fill")
+        #expect(AgentStatus.failed(since: now).symbol == "xmark.octagon.fill")
+        #expect(AgentStatus.cancelled(since: now).symbol == "slash.circle")
+        #expect(AgentStatus.inactive(since: nil).symbol == "minus.circle")
         #expect(AgentStatus.noSignal.symbol == "bolt.slash")
+    }
+
+    @Test func legacyDoneSnapshotDecodesAsInactive() throws {
+        let legacy = Data(#"{"done":{}}"#.utf8)
+        let decoded = try JSONDecoder().decode(AgentStatus.self, from: legacy)
+        #expect(decoded == .inactive(since: nil))
+    }
+
+    @Test func everyStatusRoundTripsThroughCodable() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let statuses: [AgentStatus] = [
+            .working,
+            .waitingForYou,
+            .stalled(since: now),
+            .compacting,
+            .idle(since: now),
+            .finished(since: now),
+            .failed(since: now),
+            .cancelled(since: now),
+            .inactive(since: now),
+            .inactive(since: nil),
+            .noSignal,
+        ]
+        for status in statuses {
+            let data = try JSONEncoder().encode(status)
+            #expect(try JSONDecoder().decode(AgentStatus.self, from: data) == status)
+        }
     }
 
     @Test func providerResolvesKnownIDsAndRejectsUnknownOnes() {

@@ -80,6 +80,8 @@ struct FileState {
     var parentSessionID: String?
     var projectPath: String?
     var harnessVersion: String?
+    /// The host-native reference for exact targeting, when the source supplies one.
+    var nativeSession: NativeSessionReference?
     /// The context window reported by the source itself, when it names one.
     var modelContextWindow: Int?
     /// The last model named on a turn, so a re-published appearance still describes the session.

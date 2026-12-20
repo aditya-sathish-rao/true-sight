@@ -64,7 +64,7 @@ struct WalletMultiKeyTests {
             if duration >= 40 {
                 throw CancellationError()
             }
-            if duration == 10, recordedDelays.filter({ $0 == 10 }).count >= 3 {
+            if recordedDelays.contains(20), recordedDelays.filter({ $0 == 10 }).count >= 3 {
                 throw CancellationError()
             }
         }

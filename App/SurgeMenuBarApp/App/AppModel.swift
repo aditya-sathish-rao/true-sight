@@ -26,6 +26,9 @@ final class AppModel {
     private(set) var ledger: DailySpendLedger
     private(set) var tokenLedger: DailyTokenLedger
     private(set) var throughput = ThroughputTracker()
+    /// The latest live Herdr pane list, kept in memory so rows can offer Open Session without
+    /// running a process from a view body. A click resolves it again from the machine.
+    var herdrPanes: [HerdrAgentPane] = []
 
     private let clock: @Sendable () -> Date
     private let tailer: TranscriptTailer
@@ -170,6 +173,9 @@ final class AppModel {
         settings.onAPIKeysChanged = { [weak self] in
             self?.applyConfiguration()
         }
+        notifications.onOpenAgent = { [weak self] agentID in
+            self?.openAgent(id: agentID)
+        }
         installShortcut()
 
         observation = Task { [weak self] in
@@ -186,6 +192,7 @@ final class AppModel {
         }
         startTicker()
         startModelCatalog()
+        Task { await self.refreshHerdrPanes() }
         Task { await notifications.requestAuthorization() }
     }
 
@@ -245,6 +252,11 @@ final class AppModel {
     func surfaceOpened() {
         let writer = writer
         Task { await writer.noteSurfaceOpened() }
+        Task { await self.refreshHerdrPanes() }
+    }
+
+    func recordHostStatus(_ status: AgentStatus, for agentID: String, at occurredAt: Date) async {
+        await store.record(status, for: agentID, at: occurredAt)
     }
 
     // MARK: - Store updates
@@ -275,6 +287,7 @@ final class AppModel {
 
     private func startTicker() {
         ticker = Task { [weak self] in
+            var herdrTick = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self else { return }
@@ -282,6 +295,11 @@ final class AppModel {
                 await self.store.refresh()
                 self.now = self.clock()
                 self.throughput.record(workspaces: self.workspaces, at: self.now)
+                herdrTick += 1
+                if herdrTick >= 3 {
+                    herdrTick = 0
+                    await self.refreshHerdrPanes()
+                }
             }
         }
     }

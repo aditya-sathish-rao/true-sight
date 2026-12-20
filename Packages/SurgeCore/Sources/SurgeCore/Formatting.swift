@@ -42,10 +42,13 @@ public enum SurgeFormatting {
         switch status {
         case .working: "Working"
         case .waitingForYou: "Waiting for you"
-        case .stalled: "Possibly stalled"
+        case .stalled: "Stalled"
         case .compacting: "Compacting"
         case .idle: "Idle"
-        case .done: "Inactive"
+        case .finished: "Finished"
+        case .failed: "Failed"
+        case .cancelled: "Cancelled"
+        case .inactive: "Inactive"
         case .noSignal: "No signal"
         }
     }
@@ -60,9 +63,14 @@ public enum SurgeFormatting {
             return "\(statusWord(status)) \(duration(since: since, now: now))"
         case .idle(let since):
             return "\(statusWord(status)) \(minutesDuration(since: since, now: now))"
-        case .done:
-            guard let lastActivityAt else { return statusWord(status) }
-            return "\(statusWord(status)) · \(minutesDuration(since: lastActivityAt, now: now))"
+        case .finished(let since):
+            return "\(statusWord(status)) · \(minutesDuration(since: since, now: now))"
+        case .inactive(let since):
+            guard let since else {
+                guard let lastActivityAt else { return statusWord(status) }
+                return "\(statusWord(status)) · \(minutesDuration(since: lastActivityAt, now: now))"
+            }
+            return "\(statusWord(status)) · \(minutesDuration(since: since, now: now))"
         default:
             return statusWord(status)
         }

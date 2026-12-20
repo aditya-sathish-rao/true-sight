@@ -11,6 +11,7 @@ public enum SurgeColors {
     public static let magenta = Color(hex: 0xFF79FB)
     public static let violet = Color(hex: 0xA86BD6)
     public static let alert = Color(hex: 0xFF7D6B)
+    public static let danger = Color(hex: 0xE5484D)
     public static let caution = Color(hex: 0xFFAA4F)
     public static let hairline = Color.white.opacity(0.15)
     public static let hairlineIncreasedContrast = Color.white.opacity(0.35)
@@ -57,6 +58,10 @@ public enum SurgeColors {
 
     public static func alert(for scheme: ColorScheme) -> Color {
         adaptive(scheme, light: 0xB3261E, dark: alert)
+    }
+
+    public static func danger(for scheme: ColorScheme) -> Color {
+        adaptive(scheme, light: 0xB00020, dark: danger)
     }
 
     public static func caution(for scheme: ColorScheme) -> Color {

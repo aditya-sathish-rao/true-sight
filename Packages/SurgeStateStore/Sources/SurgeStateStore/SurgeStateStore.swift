@@ -170,6 +170,8 @@ public actor SurgeStateStore {
             merge(session: descriptor)
         case .turnAppended(let turn):
             merge(turn: turn)
+        case .runOutcome(let outcome):
+            merge(outcome: outcome)
         case .sessionEnded(let sessionID, let occurredAt):
             merge(sessionEnded: sessionID, at: occurredAt)
         }

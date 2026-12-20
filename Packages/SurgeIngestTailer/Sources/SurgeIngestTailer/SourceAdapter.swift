@@ -79,6 +79,12 @@ struct SourceTurn {
     }
 }
 
+/// A host's explicit verdict on a run, read from one transcript line.
+struct SourceOutcome: Equatable {
+    let kind: RunOutcome.Kind
+    let occurredAt: Date?
+}
+
 /// What one transcript line adds to the running state of its file.
 struct SourceEntry {
     let projectPath: String?
@@ -94,6 +100,10 @@ struct SourceEntry {
     let harnessVersion: String?
     /// The model's context window reported by the record, when it names one.
     let modelContextWindow: Int?
+    /// The host-native session reference the record names, when it names one.
+    let nativeSession: NativeSessionReference?
+    /// A host-confirmed outcome, when the record reports one.
+    let outcome: SourceOutcome?
 
     init(
         projectPath: String? = nil,
@@ -102,7 +112,9 @@ struct SourceEntry {
         messageUUID: String? = nil,
         parentUUID: String? = nil,
         harnessVersion: String? = nil,
-        modelContextWindow: Int? = nil
+        modelContextWindow: Int? = nil,
+        nativeSession: NativeSessionReference? = nil,
+        outcome: SourceOutcome? = nil
     ) {
         self.projectPath = projectPath
         self.provider = provider
@@ -111,6 +123,8 @@ struct SourceEntry {
         self.parentUUID = parentUUID
         self.harnessVersion = harnessVersion
         self.modelContextWindow = modelContextWindow
+        self.nativeSession = nativeSession
+        self.outcome = outcome
     }
 }
 

@@ -54,8 +54,7 @@ public struct AgentRow: View {
     }
 
     private var showsJumpButton: Bool {
-        guard onJumpToWindow != nil else { return false }
-        return presentation.status.needsYou
+        onJumpToWindow != nil
     }
 
     private var horizontalInset: CGFloat {

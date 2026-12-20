@@ -11,7 +11,7 @@ struct FixturesTests {
         #expect(snapshot.workspaces.count >= 2)
         #expect(
             statusKinds == [
-                "working", "waitingForYou", "stalled", "compacting", "idle", "done", "noSignal",
+                "working", "waitingForYou", "stalled", "compacting", "idle", "inactive", "noSignal",
             ]
         )
         #expect(agents.filter { $0.status.needsYou }.count == 2)
@@ -52,7 +52,10 @@ struct FixturesTests {
         case .stalled: "stalled"
         case .compacting: "compacting"
         case .idle: "idle"
-        case .done: "done"
+        case .finished: "finished"
+        case .failed: "failed"
+        case .cancelled: "cancelled"
+        case .inactive: "inactive"
         case .noSignal: "noSignal"
         }
     }

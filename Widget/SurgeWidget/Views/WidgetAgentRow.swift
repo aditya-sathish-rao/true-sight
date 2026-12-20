@@ -28,6 +28,11 @@ struct WidgetStatusText: View {
                 Text(WidgetStatusWording.label(status))
                 Text(since, style: .timer)
             }
+        case .finished(let since):
+            HStack(spacing: 3) {
+                Text(WidgetStatusWording.label(status))
+                Text(since, style: .timer)
+            }
         default:
             Text(WidgetStatusWording.label(status))
         }

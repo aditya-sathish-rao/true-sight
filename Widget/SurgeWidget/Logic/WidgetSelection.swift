@@ -52,12 +52,15 @@ public enum WidgetSelection {
     public static func urgencyRank(_ status: AgentStatus) -> Int {
         switch status {
         case .waitingForYou: 0
-        case .stalled: 1
-        case .working: 2
-        case .compacting: 3
-        case .idle: 4
-        case .done: 5
-        case .noSignal: 6
+        case .failed: 1
+        case .stalled: 2
+        case .working: 3
+        case .compacting: 4
+        case .idle: 5
+        case .finished: 6
+        case .cancelled: 7
+        case .inactive: 8
+        case .noSignal: 9
         }
     }
 

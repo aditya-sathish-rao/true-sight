@@ -132,7 +132,7 @@ struct DerivedStateTests {
         clock.advance(659)
         await harness.store.refresh()
         var tree = await harness.store.tree
-        #expect(tree.workspaces.first?.orchestrator.status == .done)
+        #expect(tree.workspaces.first?.orchestrator.status == .inactive(since: StoreFixture.date(60)))
 
         clock.advance(2)
         await harness.store.refresh()

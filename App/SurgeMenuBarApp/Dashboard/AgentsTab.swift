@@ -207,8 +207,8 @@ private struct AgentRowItem: View {
 
     private var isExpanded: Bool { expandedAgentID == agent.id }
 
-    private var navigationAction: AgentNavigationAction {
-        WindowFocuser.action(harness: agent.harness?.kind, projectPath: workspace.projectPath)
+    private var navigationAction: AgentNavigationAction? {
+        model.navigationAction(for: agent, in: workspace)
     }
 
     private var presentation: AgentRowPresentation {
@@ -227,10 +227,8 @@ private struct AgentRowItem: View {
         VStack(alignment: .leading, spacing: 0) {
             AgentRow(
                 presentation,
-                onJumpToWindow: {
-                    navigate()
-                },
-                navigationLabel: navigationAction.actionLabel
+                onJumpToWindow: navigationAction == nil ? nil : { navigate() },
+                navigationLabel: navigationAction?.actionLabel ?? "Open Session"
             )
             .contentShape(Rectangle())
             .onTapGesture { toggleExpanded() }
@@ -286,8 +284,15 @@ private struct AgentRowItem: View {
 
     @ViewBuilder
     private var menuItems: some View {
-        Button(navigationAction.actionLabel) {
-            navigate()
+        if let navigationAction {
+            Button(navigationAction.actionLabel) {
+                navigate()
+            }
+            if navigationAction.kind == .openSession || navigationAction.kind == .openApp {
+                Button("Reveal Working Directory") {
+                    revealWorkingDirectory()
+                }
+            }
         }
         Button("Copy Session ID") {
             let pasteboard = NSPasteboard.general
@@ -297,20 +302,10 @@ private struct AgentRowItem: View {
         Button(model.isMuted(agent.id) ? "Unmute Alerts for This Agent" : "Mute Alerts for This Agent") {
             model.toggleMute(agent.id)
         }
-        if case .openApp = navigationAction {
-            Button("Reveal Working Directory") {
-                revealWorkingDirectory()
-            }
-        }
     }
 
     private func navigate() {
-        Task {
-            _ = await WindowFocuser.focus(
-                harness: agent.harness?.kind,
-                projectPath: workspace.projectPath
-            )
-        }
+        model.navigate(agent, in: workspace)
     }
 
     private func toggleExpanded() {

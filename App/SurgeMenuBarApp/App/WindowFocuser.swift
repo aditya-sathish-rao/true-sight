@@ -3,47 +3,83 @@ import Foundation
 import SurgeCore
 import SurgeUI
 
-/// Brings the app or project folder behind an agent to the front.
+/// Resolves and performs the most precise verified destination for an agent row.
 ///
-/// It never guesses a specific window, tab or pane: it either opens a host app Surge can identify
-/// or reveals the working directory. When a running app cannot be activated, the project folder is
-/// revealed instead.
+/// Codex Desktop threads open by URL, Herdr panes focus by the pane id whose native session
+/// reference matched, and anything else opens the host app or reveals the project folder. Each
+/// click resolves again against the current machine state so a closed pane or missing handler
+/// falls back instead of focusing a guess.
 @MainActor
 enum WindowFocuser {
-    static func action(harness: HarnessIdentity.Kind?, projectPath: String) -> AgentNavigationAction {
+    struct ProcessOutput: Sendable {
+        let status: Int32
+        let data: Data
+    }
+
+    static func action(
+        identity: AgentNavigationIdentity,
+        parentAction: AgentNavigationAction? = nil,
+        herdrPanes: [HerdrAgentPane]
+    ) -> AgentNavigationAction? {
         let runningApps = NSWorkspace.shared.runningApplications
-        let exists = !projectPath.isEmpty && FileManager.default.fileExists(atPath: projectPath)
+        let exists = !identity.projectPath.isEmpty && FileManager.default.fileExists(atPath: identity.projectPath)
         return AgentNavigation.action(
-            harness: harness,
-            projectPath: projectPath,
+            identity: identity,
             projectExists: exists,
-            runningApps: runningApps.map(descriptor)
+            runningApps: runningApps.map(descriptor),
+            herdrPanes: herdrPanes,
+            codexHandlerInstalled: codexHandlerInstalled,
+            parentAction: parentAction
         )
     }
 
-    @discardableResult
-    static func focus(harness: HarnessIdentity.Kind?, projectPath: String) async -> Bool {
-        let runningApps = NSWorkspace.shared.runningApplications
-        let exists = !projectPath.isEmpty && FileManager.default.fileExists(atPath: projectPath)
-        let resolved = AgentNavigation.action(
-            harness: harness,
-            projectPath: projectPath,
-            projectExists: exists,
-            runningApps: runningApps.map(descriptor)
-        )
-        switch resolved {
-        case .openApp(let target):
-            guard let app = runningApps.first(where: { String($0.processIdentifier) == target.identifier })
-            else { return reveal(projectPath) }
-            if await activate(app) {
-                return true
-            }
-            return reveal(projectPath)
-        case .revealDirectory(let path):
-            return reveal(path)
-        case .unavailable:
+    static var codexHandlerInstalled: Bool {
+        guard let probe = AgentNavigation.codexURL(threadID: "00000000-0000-0000-0000-000000000000") else {
             return false
         }
+        return NSWorkspace.shared.urlForApplication(toOpen: probe) != nil
+    }
+
+    static func herdrPanes() async -> [HerdrAgentPane] {
+        guard let executable = herdrExecutable(),
+            let output = await run(executable, arguments: ["agent", "list"]),
+            output.status == 0
+        else { return [] }
+        return HerdrAgentListParser.parse(data: output.data)
+    }
+
+    @discardableResult
+    static func perform(_ action: AgentNavigationAction) async -> Bool {
+        switch action.target {
+        case .codexThread(let threadID):
+            guard let url = AgentNavigation.codexURL(threadID: threadID),
+                NSWorkspace.shared.urlForApplication(toOpen: url) != nil
+            else { return false }
+            return NSWorkspace.shared.open(url)
+        case .herdrPane(let paneID):
+            guard let executable = herdrExecutable(),
+                let output = await run(executable, arguments: ["agent", "focus", paneID])
+            else { return false }
+            return output.status == 0
+        case .app(let target):
+            return await focusApp(target)
+        case .directory(let path):
+            return reveal(path)
+        }
+    }
+
+    private static func focusApp(_ target: RunningApp) async -> Bool {
+        let running = NSWorkspace.shared.runningApplications
+        let match =
+            running.first { String($0.processIdentifier) == target.identifier }
+            ?? running.first { $0.bundleIdentifier == target.bundleIdentifier }
+        if let app = match {
+            return await activate(app)
+        }
+        guard let bundleID = target.bundleIdentifier,
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+        else { return false }
+        return await openApplication(at: url)
     }
 
     private static func descriptor(for app: NSRunningApplication) -> RunningApp {
@@ -110,5 +146,41 @@ enum WindowFocuser {
             }
         }
         return false
+    }
+
+    private static func herdrExecutable() -> String? {
+        var directories: [String] = []
+        if let path = ProcessInfo.processInfo.environment["PATH"] {
+            directories.append(contentsOf: path.split(separator: ":").map(String.init))
+        }
+        directories.append(contentsOf: ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"])
+        for directory in directories {
+            let candidate = URL(fileURLWithPath: directory).appendingPathComponent("herdr").path
+            if FileManager.default.isExecutableFile(atPath: candidate) {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    private static func run(_ executable: String, arguments: [String]) async -> ProcessOutput? {
+        guard FileManager.default.isExecutableFile(atPath: executable) else { return nil }
+        return await Task.detached {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: executable)
+            process.arguments = arguments
+            let output = Pipe()
+            process.standardOutput = output
+            process.standardInput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            do {
+                try process.run()
+            } catch {
+                return nil
+            }
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return ProcessOutput(status: process.terminationStatus, data: data)
+        }.value
     }
 }

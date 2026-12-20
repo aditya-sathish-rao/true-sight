@@ -114,6 +114,13 @@ struct PiSessionReader: TranscriptFileReader {
         // pi's input is the uncached prompt, so the context footprint adds both cache directions.
         let cacheReadTokens = usage.cacheRead ?? 0
         let cacheWriteTokens = usage.cacheWrite ?? 0
+        let outcome: SourceOutcome? =
+            switch message.stopReason {
+            case "error": SourceOutcome(kind: .failed, occurredAt: record.occurredAt)
+            case "aborted": SourceOutcome(kind: .cancelled, occurredAt: record.occurredAt)
+            default: nil
+            }
+
         return SourceEntry(
             projectPath: projectPath,
             provider: message.provider.flatMap { $0.isEmpty ? nil : $0 },
@@ -132,7 +139,8 @@ struct PiSessionReader: TranscriptFileReader {
                     cacheHitTokens: cacheReadTokens
                 ),
                 awaitsUser: message.stopReason == "stop" || message.stopReason == "end_turn"
-            )
+            ),
+            outcome: outcome
         )
     }
 

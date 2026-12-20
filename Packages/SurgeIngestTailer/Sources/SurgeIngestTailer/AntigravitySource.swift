@@ -114,6 +114,8 @@ struct AntigravityReader: TranscriptFileReader {
             && record.status == "DONE"
             && (record.toolCalls?.isEmpty ?? true)
 
+        let occurredAt = record.createdAt.flatMap(TranscriptTimestamp.parse)
+        let outcome = hostOutcome(for: record, occurredAt: occurredAt)
         return SourceEntry(
             projectPath: "Antigravity",
             provider: provider,
@@ -123,12 +125,24 @@ struct AntigravityReader: TranscriptFileReader {
                 outputTokens: outputTokens,
                 cacheHitTokens: cacheReadTokens,
                 currentContextTokens: inputTokens + cacheReadTokens,
-                occurredAt: record.createdAt.flatMap(TranscriptTimestamp.parse),
+                occurredAt: occurredAt,
                 cost: cost,
                 eventID: record.stepIndex.map { "step-\($0)" },
                 awaitsUser: awaitsUser
-            )
+            ),
+            outcome: outcome
         )
+    }
+}
+
+extension AntigravityReader {
+    private func hostOutcome(for record: AntigravityRecord, occurredAt: Date?) -> SourceOutcome? {
+        guard record.type == "PLANNER_RESPONSE" else { return nil }
+        switch record.status {
+        case "ERROR": return SourceOutcome(kind: .failed, occurredAt: occurredAt)
+        case "CANCELLED": return SourceOutcome(kind: .cancelled, occurredAt: occurredAt)
+        default: return nil
+        }
     }
 }
 

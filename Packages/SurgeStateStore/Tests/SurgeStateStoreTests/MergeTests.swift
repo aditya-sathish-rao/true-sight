@@ -99,7 +99,7 @@ struct MergeTests {
 
         let tree = await harness.store.tree
         let orchestrator = tree.workspaces.first?.orchestrator
-        #expect(orchestrator?.status == .done)
+        #expect(orchestrator?.status == .inactive(since: StoreFixture.date(120)))
         #expect(orchestrator?.currentContextTokens == 9_000)
         #expect(orchestrator?.outputTokens == 1_500)
     }

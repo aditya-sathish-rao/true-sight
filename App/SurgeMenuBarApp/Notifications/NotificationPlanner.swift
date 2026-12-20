@@ -20,7 +20,8 @@ enum AlertLevel: String, Equatable, Sendable {
 enum AgentAlertKind: String, Equatable, Sendable {
     case waiting
     case stalled
-    case done
+    case failed
+    case finished
 }
 
 struct AgentAlert: Equatable, Sendable {
@@ -84,19 +85,27 @@ struct NotificationPlanner: Equatable {
                 agentID: agent.id,
                 kind: .stalled,
                 level: options.stallTimeSensitive ? .timeSensitive : .active,
-                title: "\(agent.modelName) possibly stalled",
-                body: "No tokens for \(Self.spokenDuration(since: since, now: now)) in \(agent.workspaceName)."
+                title: "\(agent.modelName) stalled",
+                body: "No progress for \(Self.spokenDuration(since: since, now: now)) in \(agent.workspaceName)."
             )
-        case .done:
+        case .failed:
+            return AgentAlert(
+                agentID: agent.id,
+                kind: .failed,
+                level: .active,
+                title: "\(agent.modelName) failed",
+                body: "The run failed in \(agent.workspaceName)."
+            )
+        case .finished:
             guard options.completionPassive else { return nil }
             return AgentAlert(
                 agentID: agent.id,
-                kind: .done,
+                kind: .finished,
                 level: .passive,
-                title: "\(agent.modelName) inactive",
-                body: "No recent activity in \(agent.workspaceName)."
+                title: "\(agent.modelName) finished",
+                body: "The run completed in \(agent.workspaceName)."
             )
-        case .working, .compacting, .idle, .noSignal:
+        case .working, .compacting, .idle, .cancelled, .inactive, .noSignal:
             return nil
         }
     }
@@ -104,7 +113,8 @@ struct NotificationPlanner: Equatable {
     private static func isSamePhase(_ lhs: AgentStatus, _ rhs: AgentStatus) -> Bool {
         switch (lhs, rhs) {
         case (.working, .working), (.waitingForYou, .waitingForYou), (.compacting, .compacting),
-            (.done, .done), (.noSignal, .noSignal):
+            (.finished, .finished), (.failed, .failed), (.cancelled, .cancelled),
+            (.inactive, .inactive), (.noSignal, .noSignal):
             true
         case (.stalled, .stalled), (.idle, .idle):
             true

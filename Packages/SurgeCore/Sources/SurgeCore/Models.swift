@@ -41,6 +41,37 @@ public struct WorkspaceSession: Identifiable, Codable, Sendable, Equatable {
     }
 }
 
+/// Where a session lives in its host, independent of Surge's own session id.
+///
+/// The host and reference together identify a session. A folder, pane title or provider is never
+/// enough on its own. `value` is the host's native identifier (a Codex thread id, a Claude Code
+/// session id) or the path its host uses to name the conversation.
+public struct NativeSessionReference: Codable, Sendable, Equatable, Hashable {
+    public enum Host: String, Codable, Sendable, Equatable, CaseIterable {
+        case codexDesktop = "codex-desktop"
+        case codexCLI = "codex-cli"
+        case claudeCode = "claude-code"
+        case piAgent = "pi"
+        case antigravity
+        case generic
+    }
+
+    public enum Kind: String, Codable, Sendable, Equatable {
+        case id
+        case path
+    }
+
+    public let host: Host
+    public let kind: Kind
+    public let value: String
+
+    public init(host: Host, kind: Kind = .id, value: String) {
+        self.host = host
+        self.kind = kind
+        self.value = value
+    }
+}
+
 public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
     public let id: String
     public let provider: String
@@ -63,6 +94,10 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
     /// The account that pays for this agent's work, once one is resolved. Nil when the match was
     /// ambiguous or nothing matched, which is why the figure is not attributed to an account.
     public var billingAccount: BillingAccount?
+    /// The host-native reference that can target this exact conversation or pane, when known.
+    public var nativeSession: NativeSessionReference?
+    /// The session that spawned this sub-agent, when the harness records the link.
+    public var parentSessionID: String?
     /// False when the tailer resumed mid-session, so these counters cover only the turns it read.
     public let countsFromStart: Bool
     /// True while the tailer is replaying turns that already existed when the session appeared.
@@ -83,6 +118,8 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         lastTokenAt: Date,
         harness: HarnessIdentity? = nil,
         billingAccount: BillingAccount? = nil,
+        nativeSession: NativeSessionReference? = nil,
+        parentSessionID: String? = nil,
         countsFromStart: Bool = true,
         isReplaying: Bool = false
     ) {
@@ -100,6 +137,8 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         self.lastTokenAt = lastTokenAt
         self.harness = harness
         self.billingAccount = billingAccount
+        self.nativeSession = nativeSession
+        self.parentSessionID = parentSessionID
         self.countsFromStart = countsFromStart
         self.isReplaying = isReplaying
     }
@@ -127,6 +166,8 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         case lastTokenAt
         case harness
         case billingAccount
+        case nativeSession
+        case parentSessionID
         case countsFromStart
         case isReplaying
     }
@@ -148,6 +189,8 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
         lastTokenAt = try container.decode(Date.self, forKey: .lastTokenAt)
         harness = try container.decodeIfPresent(HarnessIdentity.self, forKey: .harness)
         billingAccount = try container.decodeIfPresent(BillingAccount.self, forKey: .billingAccount)
+        nativeSession = try container.decodeIfPresent(NativeSessionReference.self, forKey: .nativeSession)
+        parentSessionID = try container.decodeIfPresent(String.self, forKey: .parentSessionID)
         countsFromStart = try container.decodeIfPresent(Bool.self, forKey: .countsFromStart) ?? true
         isReplaying = try container.decodeIfPresent(Bool.self, forKey: .isReplaying) ?? false
     }
@@ -168,37 +211,10 @@ public struct AgentNode: Identifiable, Codable, Sendable, Equatable {
     }
 }
 
-public enum AgentStatus: Codable, Sendable, Equatable {
-    case working
-    case waitingForYou
-    case stalled(since: Date)
-    case compacting
-    case idle(since: Date)
-    case done
-    case noSignal
-
-    public var needsYou: Bool {
-        switch self {
-        case .stalled, .waitingForYou:
-            true
-        default:
-            false
-        }
-    }
-
-    public var symbol: String {
-        switch self {
-        case .working: "bolt.fill"
-        case .waitingForYou: "hand.raised.fill"
-        case .stalled: "exclamationmark.triangle.fill"
-        case .compacting: "arrow.down.and.line.horizontal.and.arrow.up"
-        case .idle: "pause.fill"
-        case .done: "checkmark"
-        case .noSignal: "bolt.slash"
-        }
-    }
-}
-
+/// One visible state for an agent.
+///
+/// Finished is reserved for a host-confirmed successful run. An ordinary end of turn is Idle.
+/// Waiting for you, Stalled and Failed need the user; everything else does not.
 public enum Provider: String, CaseIterable, Codable, Sendable {
     case anthropic
     case deepseek

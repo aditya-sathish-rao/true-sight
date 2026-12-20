@@ -43,7 +43,7 @@ extension SurgeStateStore {
         for projectPath in Array(workspaceRecords.keys) {
             guard var workspace = workspaceRecords[projectPath] else { continue }
             let expired = workspace.agents.values.compactMap { agent -> String? in
-                guard agent.phase == .done, let doneAt = agent.doneAt else { return nil }
+                guard Self.isExpirableTerminal(agent.phase), let doneAt = agent.doneAt else { return nil }
                 guard now.timeIntervalSince(doneAt) > SurgeThresholds.doneDisplaySeconds else { return nil }
                 return agent.id
             }
@@ -51,6 +51,13 @@ extension SurgeStateStore {
                 workspace.agents[agentID] = nil
             }
             workspaceRecords[projectPath] = workspace.agents.isEmpty ? nil : workspace
+        }
+    }
+
+    private static func isExpirableTerminal(_ phase: AgentPhase) -> Bool {
+        switch phase {
+        case .finished, .failed, .cancelled, .inactive: true
+        default: false
         }
     }
 

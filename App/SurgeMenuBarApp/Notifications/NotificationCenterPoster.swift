@@ -8,6 +8,8 @@ import UserNotifications
 @MainActor
 final class NotificationCenterPoster: NSObject, UNUserNotificationCenterDelegate {
     private var hasRequestedAuthorization = false
+    /// Called with the agent id when the user clicks a notification.
+    var onOpenAgent: ((String) -> Void)?
 
     override init() {
         super.init()
@@ -26,6 +28,7 @@ final class NotificationCenterPoster: NSObject, UNUserNotificationCenterDelegate
         content.body = alert.body
         content.interruptionLevel = Self.interruptionLevel(alert.level)
         content.sound = alert.level == .passive ? nil : .default
+        content.userInfo = ["agentID": alert.agentID]
         let request = UNNotificationRequest(identifier: alert.identifier, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
     }
@@ -35,6 +38,18 @@ final class NotificationCenterPoster: NSObject, UNUserNotificationCenterDelegate
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         notification.request.content.interruptionLevel == .passive ? [.list] : [.banner, .list, .sound]
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let agentID = response.notification.request.content.userInfo["agentID"] as? String
+        await MainActor.run { [weak self] in
+            if let agentID {
+                self?.onOpenAgent?(agentID)
+            }
+        }
     }
 
     private static func interruptionLevel(_ level: AlertLevel) -> UNNotificationInterruptionLevel {

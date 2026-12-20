@@ -24,6 +24,8 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
     /// The session that spawned this one, when the harness records the link. A sub-agent inherits
     /// its parent's billing account instead of resolving its own.
     public let parentSessionID: String?
+    /// The host-native reference for exact session or pane targeting, when the source records one.
+    public let nativeSession: NativeSessionReference?
     /// False when the tailer resumed mid-session, so the store's token counters start at the resume.
     public let countsFromStart: Bool
     /// True when this appearance begins a replay of turns that already existed on disk.
@@ -38,6 +40,7 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         occurredAt: Date,
         harness: HarnessIdentity? = nil,
         parentSessionID: String? = nil,
+        nativeSession: NativeSessionReference? = nil,
         countsFromStart: Bool = true,
         isReplay: Bool = false
     ) {
@@ -49,6 +52,7 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         self.occurredAt = occurredAt
         self.harness = harness
         self.parentSessionID = parentSessionID
+        self.nativeSession = nativeSession
         self.countsFromStart = countsFromStart
         self.isReplay = isReplay
     }
@@ -62,6 +66,7 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         case occurredAt
         case harness
         case parentSessionID
+        case nativeSession
         case countsFromStart
         case isReplay
     }
@@ -76,6 +81,7 @@ public struct SessionDescriptor: Identifiable, Codable, Sendable, Equatable {
         occurredAt = try container.decode(Date.self, forKey: .occurredAt)
         harness = try container.decodeIfPresent(HarnessIdentity.self, forKey: .harness)
         parentSessionID = try container.decodeIfPresent(String.self, forKey: .parentSessionID)
+        nativeSession = try container.decodeIfPresent(NativeSessionReference.self, forKey: .nativeSession)
         countsFromStart = try container.decodeIfPresent(Bool.self, forKey: .countsFromStart) ?? true
         isReplay = try container.decodeIfPresent(Bool.self, forKey: .isReplay) ?? false
     }
@@ -185,9 +191,29 @@ public struct TurnAppended: Codable, Sendable, Equatable {
     }
 }
 
+/// A host's explicit verdict on a run. A turn end alone is not one of these.
+public struct RunOutcome: Codable, Sendable, Equatable {
+    public enum Kind: String, Codable, Sendable, Equatable {
+        case succeeded
+        case failed
+        case cancelled
+    }
+
+    public let sessionID: String
+    public let kind: Kind
+    public let occurredAt: Date
+
+    public init(sessionID: String, kind: Kind, occurredAt: Date) {
+        self.sessionID = sessionID
+        self.kind = kind
+        self.occurredAt = occurredAt
+    }
+}
+
 public enum TailerEvent: Codable, Sendable, Equatable {
     case sessionAppeared(SessionDescriptor)
     case turnAppended(TurnAppended)
+    case runOutcome(RunOutcome)
     case sessionEnded(sessionID: String, occurredAt: Date)
 }
 

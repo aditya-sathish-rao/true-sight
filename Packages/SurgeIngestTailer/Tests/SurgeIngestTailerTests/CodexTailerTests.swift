@@ -24,16 +24,21 @@ enum CodexFixtures {
         id: String = "0196a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
         cwd: String = "/Users/dev/workspace",
         cliVersion: String = "0.24.0",
+        originator: String? = nil,
         timestamp: String = firstTimestamp
     ) throws -> String {
+        var payload: [String: Any] = [
+            "id": id,
+            "cwd": cwd,
+            "cli_version": cliVersion,
+        ]
+        if let originator {
+            payload["originator"] = originator
+        }
         let record: [String: Any] = [
             "timestamp": timestamp,
             "type": "session_meta",
-            "payload": [
-                "id": id,
-                "cwd": cwd,
-                "cli_version": cliVersion,
-            ],
+            "payload": payload,
         ]
         return try encode(record)
     }
@@ -98,6 +103,21 @@ enum CodexFixtures {
             "payload": [
                 "type": "task_complete",
                 "turn_id": "turn-1",
+            ],
+        ]
+        return try encode(record)
+    }
+
+    static func turnAborted(
+        reason: String = "interrupted",
+        timestamp: String = firstTimestamp
+    ) throws -> String {
+        let record: [String: Any] = [
+            "timestamp": timestamp,
+            "type": "event_msg",
+            "payload": [
+                "type": "turn_aborted",
+                "reason": reason,
             ],
         ]
         return try encode(record)
@@ -314,7 +334,7 @@ func appendCodexTokenCount(_ fixture: TailerFixture, to url: URL, usage: [String
     #expect(recorded.first?.cacheHitTokens == 100)
     #expect(recorded.first?.outputTokens == 50)
     #expect(recorded.first?.currentContextTokens == 500)
-    #expect(recorded.last?.awaitsUser == true)
+    #expect(recorded.last?.awaitsUser == false)
     #expect(recorded.last?.modelName == "gpt-5-codex")
     #expect(recorded.last?.currentContextTokens == 500)
     await second.shutdown()
@@ -353,7 +373,7 @@ func appendCodexTokenCount(_ fixture: TailerFixture, to url: URL, usage: [String
     let events = await secondRecorder.wait(forCount: 2)
     let recorded = turns(in: events)
     #expect(recorded.count == 1)
-    #expect(recorded.first?.awaitsUser == true)
+    #expect(recorded.first?.awaitsUser == false)
     #expect(recorded.first?.modelName == "gpt-5-codex")
     #expect(recorded.first?.currentContextTokens == 1_000)
     await second.shutdown()
