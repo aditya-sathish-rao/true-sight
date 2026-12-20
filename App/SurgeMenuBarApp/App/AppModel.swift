@@ -30,6 +30,8 @@ final class AppModel {
     private let clock: @Sendable () -> Date
     private let tailer: TranscriptTailer
     private let proxy: ProxyServer
+    private let wallets: WalletPollerController
+    private var walletAccounts: [WalletAccount]
     private let store: SurgeStateStore
     private let catalogStore: ModelCatalogStore
     private let writer: SnapshotWriter
@@ -40,7 +42,7 @@ final class AppModel {
     private var planner = NotificationPlanner()
     private var observation: Task<Void, Never>?
     private var ticker: Task<Void, Never>?
-    private var panelControllerInstance: PanelController?
+    var panelControllerInstance: PanelController?
 
     private init(clock: @escaping @Sendable () -> Date = { Date() }) {
         self.clock = clock
@@ -57,7 +59,7 @@ final class AppModel {
         let proxy = ProxyServer(clock: clock)
         // A subscription has no balance endpoint to poll. Its row comes from its window instead.
         let walletAccounts = Self.configuredWalletAccounts(for: settings)
-        let wallets = WalletPoller(
+        let wallets = WalletPollerController(
             configuration: WalletConfiguration(accounts: walletAccounts),
             keys: keys
         )
@@ -79,6 +81,8 @@ final class AppModel {
 
         self.tailer = tailer
         self.proxy = proxy
+        self.wallets = wallets
+        self.walletAccounts = walletAccounts
         self.tailerGate = tailerGate
         self.proxyGate = proxyGate
         self.walletGate = walletGate
@@ -161,7 +165,10 @@ final class AppModel {
             self?.installShortcut()
         }
         settings.onBillingChanged = { [weak self] in
-            self?.applyBilling()
+            self?.applyConfiguration()
+        }
+        settings.onAPIKeysChanged = { [weak self] in
+            self?.applyConfiguration()
         }
         installShortcut()
 
@@ -182,12 +189,21 @@ final class AppModel {
         Task { await notifications.requestAuthorization() }
     }
 
-    /// Hands the store a changed account, binding or window so sessions already on screen resolve
-    /// against it at once instead of waiting for a relaunch.
-    private func applyBilling() {
+    /// Hands the store, ledger and poller the changed accounts, bindings, windows or named keys so
+    /// everything already on screen resolves against them at once instead of waiting for a relaunch.
+    private func applyConfiguration() {
         let configuration = settings.billingConfiguration()
-        Task { [store] in
+        let accounts = Self.configuredWalletAccounts(for: settings)
+        let previousAccounts = walletAccounts
+        walletAccounts = accounts
+        ledger.updateAccounts(configuration.accounts)
+        let removedIDs = Set(previousAccounts.map(\.id)).subtracting(Set(accounts.map(\.id)))
+        Task { [store, wallets] in
             await store.updateBilling(configuration)
+            await wallets.update(accounts: accounts)
+            if removedIDs.isEmpty == false {
+                await store.removeBalances(accountIDs: removedIDs)
+            }
         }
     }
 
@@ -229,39 +245,6 @@ final class AppModel {
     func surfaceOpened() {
         let writer = writer
         Task { await writer.noteSurfaceOpened() }
-    }
-
-    // MARK: - Panel and deep links
-
-    func detach(filter: WorkspaceFilter) {
-        panelController.show(filter: filter)
-        surfaceOpened()
-    }
-
-    func togglePanel() {
-        panelController.toggle(filter: .all)
-        surfaceOpened()
-    }
-
-    /// `surge://panel` or `surge://panel?workspace=<uuid>` opens the panel, optionally filtered.
-    func open(_ url: URL) {
-        guard url.scheme?.lowercased() == "surge" else { return }
-        var filter = WorkspaceFilter.all
-        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        let raw = components?.queryItems?.first(where: { $0.name == "workspace" })?.value
-        if let raw, let id = UUID(uuidString: raw) {
-            filter = .workspace(id)
-        }
-        detach(filter: filter)
-    }
-
-    private var panelController: PanelController {
-        if let panelControllerInstance {
-            return panelControllerInstance
-        }
-        let controller = PanelController(model: self)
-        panelControllerInstance = controller
-        return controller
     }
 
     // MARK: - Store updates

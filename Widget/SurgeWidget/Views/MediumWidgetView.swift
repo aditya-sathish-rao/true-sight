@@ -8,6 +8,7 @@ struct MediumWidgetView: View {
     let snapshot: SurgeSnapshot
     let filter: WidgetWorkspaceFilter
     let now: Date
+    @Environment(\.colorScheme) private var colorScheme
 
     private static let rowLimit = 4
 
@@ -24,7 +25,7 @@ struct MediumWidgetView: View {
             WidgetHeaderRow(
                 title: WidgetHeader.title(workspaceName: workspaces.count == 1 ? workspaces[0].name : nil),
                 needsYou: WidgetSelection.needsYouCount(in: workspaces),
-                attentionColor: WidgetStyle.attentionColor(workspaces: workspaces),
+                attentionColor: WidgetStyle.attentionColor(workspaces: workspaces, scheme: colorScheme),
                 calmTrailing: workspaces.isEmpty ? nil : WidgetHeader.attention(needing: 0)
             )
             if agents.isEmpty {

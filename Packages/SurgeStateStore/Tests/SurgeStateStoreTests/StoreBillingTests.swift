@@ -6,15 +6,15 @@ import Testing
 
 @Suite("Billing on the tree")
 struct StoreBillingTests {
-    private func agents(in tree: StoreTree) -> [AgentNode] {
+    func agents(in tree: StoreTree) -> [AgentNode] {
         tree.workspaces.flatMap { [$0.orchestrator] + $0.workers }
     }
 
-    private func agent(_ id: String, in tree: StoreTree) -> AgentNode? {
+    func agent(_ id: String, in tree: StoreTree) -> AgentNode? {
         agents(in: tree).first { $0.id == id }
     }
 
-    private func routerBoundConfiguration() -> BillingConfiguration {
+    func routerBoundConfiguration() -> BillingConfiguration {
         BillingConfiguration(
             accounts: BillingAccount.standard,
             bindings: [
@@ -296,22 +296,11 @@ struct StoreBillingTests {
         #expect(openRouter.costSource != .balanceDerived)
     }
 
-    @Test func changingTheBindingReResolvesTheSessionsAlreadyOnScreen() async throws {
-        let clock = TestClock(StoreFixture.referenceDate)
-        let pipelines = StoreFixture.pipelines(clock: clock)
-
-        await pipelines.store.apply(.sessionAppeared(StoreFixture.session("session-a", model: "claude-sonnet")))
-        #expect(try #require(agent("session-a", in: await pipelines.store.tree)).billingAccount?.id == "anthropic")
-
-        await pipelines.store.updateBilling(routerBoundConfiguration())
-
-        #expect(try #require(agent("session-a", in: await pipelines.store.tree)).billingAccount?.id == "openrouter")
-    }
 }
 
 @Suite("Mid-session provider switch")
 struct ProviderSwitchTests {
-    private func agent(_ id: String, in tree: StoreTree) -> AgentNode? {
+    func agent(_ id: String, in tree: StoreTree) -> AgentNode? {
         tree.workspaces.flatMap { [$0.orchestrator] + $0.workers }.first { $0.id == id }
     }
 

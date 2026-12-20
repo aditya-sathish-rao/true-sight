@@ -134,11 +134,13 @@ struct ChartLogicTests {
             first.cacheHitTokens
                 == first.orchestrator.cacheHitTokens + first.workers.reduce(0) { $0 + $1.cacheHitTokens }
         )
-        let expectedCachePercent = Int(
-            (Double(first.cacheHitTokens) / Double(first.inputTokens + first.cacheHitTokens) * 100).rounded()
-        )
-        #expect(first.cacheHitPercent == expectedCachePercent)
-        #expect(first.summaryText.contains("\(expectedCachePercent)% cache"))
+        // Oracle: the SurgeFixtures widget workspace sums to 69,000 input and 208,000 cache hit
+        // tokens, so 208 / (69 + 208) = 75.1 percent, rounded to 75 percent.
+        #expect(first.inputTokens == 69_000)
+        #expect(first.outputTokens == 17_400)
+        #expect(first.cacheHitTokens == 208_000)
+        #expect(first.cacheHitPercent == 75)
+        #expect(first.summaryText == "69K in · 17K out · 75% cache")
     }
 
     private func samples(_ values: [Double]) -> [ThroughputSample] {

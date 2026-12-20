@@ -57,11 +57,11 @@ struct SourcesSettingsSection: View {
     }
 
     private var detectedColor: Color {
-        colorScheme == .dark ? SurgeColors.green : SurgeColors.emerald
+        colorScheme == .dark ? SurgeColors.green(for: colorScheme) : SurgeColors.emerald(for: colorScheme)
     }
 
     private var detectedTextColor: Color {
-        colorScheme == .dark ? SurgeColors.green : .primary
+        colorScheme == .dark ? SurgeColors.green(for: colorScheme) : .primary
     }
 
     private func sourceBinding(for kind: TranscriptSourceKind) -> Binding<Bool> {

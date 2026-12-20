@@ -56,7 +56,7 @@ public struct DailySpendChart: View {
     }
 
     private var visibleDays: [DailySpendPoint] {
-        Array(days.sorted { $0.date < $1.date }.suffix(range.dayCount))
+        ChartAccessibility.visibleDays(days, range: range)
     }
 
     private var todayHeadline: String {
@@ -88,7 +88,7 @@ public struct DailySpendChart: View {
         }
         .chartForegroundStyleScale(
             domain: Provider.allCases.map(\.name),
-            range: Provider.allCases.map(\.color)
+            range: Provider.allCases.map { $0.color(for: colorScheme) }
         )
         .chartLegend(.hidden)
         .chartYScale(domain: 0...max(1, (visibleDays.map(\.totalUSD).max() ?? 0) * 1.15))
@@ -113,7 +113,10 @@ public struct DailySpendChart: View {
             }
         }
         .frame(height: SurgeUIStyle.spendChartHeight)
-        .accessibilityLabel("Daily spend over \(range.dayCount) days")
+        .accessibilityLabel(ChartAccessibility.spendTitle(range: range))
+        .accessibilityChartDescriptor(
+            DailySpendChartDescriptor(days: visibleDays, range: range, source: source)
+        )
     }
 
     private func isToday(_ day: DailySpendPoint) -> Bool {

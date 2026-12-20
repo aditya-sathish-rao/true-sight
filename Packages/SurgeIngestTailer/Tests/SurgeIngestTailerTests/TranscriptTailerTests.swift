@@ -4,7 +4,7 @@ import Testing
 
 @testable import SurgeIngestTailer
 
-private func makeTailer(
+func makeTailer(
     _ fixture: TailerFixture,
     checkpoints: [TailerCheckpoint] = []
 ) -> TranscriptTailer {
@@ -161,6 +161,98 @@ private func makeTailer(
     await tailer.shutdown()
 }
 
+@Test func resumedSessionWithHugeFirstLineKeepsItsProjectPath() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-big")
+    let padding = String(repeating: "x", count: 70_000)
+    let header = "{\"type\":\"user\",\"cwd\":\"/Users/dev/huge\",\"padding\":\"\(padding)\"}"
+    let oldTurn = try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2))
+    try fixture.append(header + "\n" + oldTurn + "\n", to: url)
+    let oldDate = fixture.clock.now()
+        .addingTimeInterval(-TailerDefaults.sessionEndedIdleSeconds - 60)
+    try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: url.path)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+
+    let newTurn = try TranscriptFixtures.turn(
+        TurnFixture(cwd: "", input: 5, output: 1, timestamp: "2026-11-18T10:00:05.000Z")
+    )
+    try fixture.append(newTurn + "\n", to: url)
+    await tailer.refresh()
+
+    let events = await recorder.wait(forCount: 2)
+    let descriptor = try #require(appeared(in: events).first)
+    #expect(descriptor.projectPath == "/Users/dev/huge")
+    #expect(turns(in: events).map(\.inputTokens) == [5])
+    await tailer.shutdown()
+}
+
+@Test func truncatingAResumedEOFTranscriptMarksFullReplay() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-1")
+    let oldTurn = try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2))
+    try fixture.append(oldTurn + "\n", to: url)
+    let oldDate = fixture.clock.now()
+        .addingTimeInterval(-TailerDefaults.sessionEndedIdleSeconds - 60)
+    try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: url.path)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+
+    try fixture.truncate(
+        to: try TranscriptFixtures.turn(TurnFixture(input: 5, output: 1)) + "\n",
+        at: url
+    )
+    await tailer.refresh()
+
+    let events = await recorder.wait(forCount: 2)
+    let descriptor = try #require(appeared(in: events).first)
+    #expect(descriptor.countsFromStart == true)
+    #expect(turns(in: events).map(\.inputTokens) == [5])
+    await tailer.shutdown()
+}
+
+@Test func replacingAnAlreadyAppearedPartialTranscriptRepublishesFullReplay() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-1")
+    try fixture.append(try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2)) + "\n", to: url)
+    let oldDate = fixture.clock.now()
+        .addingTimeInterval(-TailerDefaults.sessionEndedIdleSeconds - 60)
+    try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: url.path)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+
+    try fixture.append(
+        try TranscriptFixtures.turn(
+            TurnFixture(input: 5, output: 1, timestamp: "2026-11-18T10:00:05.000Z")
+        ) + "\n",
+        to: url
+    )
+    await tailer.refresh()
+    let partial = await recorder.wait(forCount: 2)
+    #expect(appeared(in: partial).first?.countsFromStart == false)
+
+    try fixture.replaceFile(
+        at: url,
+        with: try TranscriptFixtures.turn(TurnFixture(input: 20, output: 4)) + "\n"
+    )
+    await tailer.refresh()
+    let replayed = await recorder.wait(forCount: 4)
+    let descriptors = appeared(in: replayed)
+    #expect(descriptors.count == 2)
+    #expect(descriptors.last?.countsFromStart == true)
+    #expect(turns(in: replayed).last?.inputTokens == 20)
+    await tailer.shutdown()
+}
+
 @Test func truncatedFileResetsTheOffsetAndReadsTheNewContent() async throws {
     let fixture = try TailerFixture()
     defer { fixture.remove() }
@@ -181,8 +273,38 @@ private func makeTailer(
     try fixture.truncate(to: rewritten, at: url)
     await tailer.refresh()
 
-    let events = await recorder.wait(forCount: 4)
+    let events = await recorder.wait(forCount: 5)
     #expect(turns(in: events).map(\.inputTokens) == [10, 20, 77])
+    #expect(appeared(in: events).last?.countsFromStart == true)
+    await tailer.shutdown()
+}
+
+@Test func truncatingAnEndedTranscriptPublishesFullReplayNotPartial() async throws {
+    let fixture = try TailerFixture()
+    defer { fixture.remove() }
+    let url = fixture.sessionURL(session: "session-1")
+    try fixture.append(try TranscriptFixtures.turn(TurnFixture(input: 10, output: 2)) + "\n", to: url)
+
+    let tailer = makeTailer(fixture)
+    let recorder = EventRecorder(tailer.events())
+    await tailer.refresh()
+    _ = await recorder.wait(forCount: 2)
+
+    fixture.clock.advance(by: TailerDefaults.sessionEndedIdleSeconds + 1)
+    await tailer.refresh()
+    _ = await recorder.wait(forCount: 3)
+
+    try fixture.truncate(
+        to: try TranscriptFixtures.turn(TurnFixture(input: 7, output: 1)) + "\n",
+        at: url
+    )
+    await tailer.refresh()
+
+    let events = await recorder.wait(forCount: 5)
+    let descriptors = appeared(in: events)
+    #expect(descriptors.count == 2)
+    #expect(descriptors.last?.countsFromStart == true)
+    #expect(turns(in: events).last?.inputTokens == 7)
     await tailer.shutdown()
 }
 
@@ -206,8 +328,9 @@ private func makeTailer(
     try fixture.replaceFile(at: url, with: rewritten)
     await tailer.refresh()
 
-    let events = await recorder.wait(forCount: 4)
+    let events = await recorder.wait(forCount: 5)
     #expect(turns(in: events).map(\.inputTokens) == [10, 20, 55])
+    #expect(appeared(in: events).last?.countsFromStart == true)
     await tailer.shutdown()
 }
 

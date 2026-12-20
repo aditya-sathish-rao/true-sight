@@ -70,7 +70,8 @@ private func antigravityLine(
     model: String? = "gemini-4-hydrogen-medium",
     inputTokens: Int = 28418,
     cacheReadTokens: Int = 0,
-    outputTokens: Int = 317
+    outputTokens: Int = 317,
+    toolCalls: [[String: Any]] = [["name": "read_file", "arguments": "{\"path\":\"/secret\"}"]]
 ) throws -> String {
     var payload: [String: Any] = [
         "step_index": stepIndex,
@@ -83,7 +84,7 @@ private func antigravityLine(
         "output_tokens": outputTokens,
         "content": "sensitive prompt or response text",
         "thinking": "private chain of thought",
-        "tool_calls": [["name": "read_file", "arguments": "{\"path\":\"/secret\"}"]],
+        "tool_calls": toolCalls,
     ]
     if let model {
         payload["model"] = model
@@ -281,7 +282,7 @@ struct AntigravityTailerTests {
         )
         await tailer.refresh()
 
-        let events = await recorder.wait(forCount: 4)
+        let events = await recorder.wait(forCount: 5)
         let recordedTurns = turns(in: events)
         #expect(recordedTurns.last?.eventID == "step-3")
         #expect(recordedTurns.last?.inputTokens == 42)
@@ -324,6 +325,44 @@ struct AntigravityTailerTests {
         #expect(recordedTurns.count == 1)
         #expect(recordedTurns.first?.eventID == "step-4")
         #expect(recordedTurns.first?.inputTokens == 300)
+        await tailer.shutdown()
+    }
+
+    @Test func awaitsUserReflectsEmptyVsNonEmptyToolCalls() async throws {
+        let fixture = try AntigravityFixture()
+        defer { fixture.remove() }
+
+        let url = fixture.transcriptURL(conversationID: "conv-awaits")
+        let lines =
+            try [
+                antigravityLine(
+                    stepIndex: 1,
+                    type: "PLANNER_RESPONSE",
+                    status: "DONE",
+                    inputTokens: 100,
+                    outputTokens: 20,
+                    toolCalls: [[:]]
+                ),
+                antigravityLine(
+                    stepIndex: 2,
+                    type: "PLANNER_RESPONSE",
+                    status: "DONE",
+                    inputTokens: 200,
+                    outputTokens: 40,
+                    toolCalls: []
+                ),
+            ].joined(separator: "\n") + "\n"
+        try fixture.append(lines, to: url)
+
+        let tailer = makeAntigravityTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+        await tailer.refresh()
+
+        let events = await recorder.wait(forCount: 3)
+        let recordedTurns = turns(in: events)
+        #expect(recordedTurns.count == 2)
+        #expect(recordedTurns.first?.awaitsUser == false)
+        #expect(recordedTurns.last?.awaitsUser == true)
         await tailer.shutdown()
     }
 }

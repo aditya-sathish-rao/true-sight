@@ -12,6 +12,8 @@ public struct WalletAccount: Sendable, Equatable {
     public let displayName: String?
     public let credentialAccount: String?
 
+    public var id: String { accountID ?? provider.rawValue }
+
     public init(
         provider: Provider,
         balanceURL: URL?,

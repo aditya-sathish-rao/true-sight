@@ -21,6 +21,41 @@ extension TranscriptTailer {
 
 }
 
+// MARK: - Resume checkpoints and public queries
+
+extension TranscriptTailer {
+    /// Offsets to hand to a new tailer so it resumes from the same bytes.
+    public func checkpoints() -> [TailerCheckpoint] {
+        files.keys.sorted().compactMap { path in
+            guard let state = files[path] else { return nil }
+            let pendingBytes = UInt64(state.pending.count)
+            // Resume at the start of an unterminated line so the line is read whole again.
+            let offset = state.offset >= pendingBytes ? state.offset - pendingBytes : 0
+            return TailerCheckpoint(path: path, offset: offset)
+        }
+    }
+
+    /// The session that spawned this sub-agent, or nil for a top-level session.
+    ///
+    /// Nil is also the answer when the session's source cannot supply a parent link, which
+    /// `capabilities(forSession:)` reports. Nothing is inferred from a process or a workspace.
+    public func parentSessionID(forSession sessionID: String) -> String? {
+        state(forSession: sessionID)?.parentSessionID
+    }
+
+    /// What the session's source can supply, or nil when the session is not being tailed.
+    public func capabilities(forSession sessionID: String) -> SourceCapabilities? {
+        guard let state = state(forSession: sessionID) else { return nil }
+        return infoByKind[state.sourceKind]?.capabilities
+    }
+
+    /// The cost recorded for a session, kept split by provenance. Nil when the session is not tailed.
+    public func cost(forSession sessionID: String) -> SessionCost? {
+        guard let state = state(forSession: sessionID) else { return nil }
+        return state.cost.summary(sessionID: state.sessionID, provider: state.provider)
+    }
+}
+
 // MARK: - Appearances and parent links
 
 extension TranscriptTailer {
@@ -51,7 +86,12 @@ extension TranscriptTailer {
         unresolvedParentUUIDs[sessionID] = nil
     }
 
-    func publishAppearance(of state: FileState, modelName: String, at occurredAt: Date) {
+    func publishAppearance(
+        of state: FileState,
+        modelName: String,
+        at occurredAt: Date,
+        isReplay: Bool = false
+    ) {
         sink.publish(
             .sessionAppeared(
                 SessionDescriptor(
@@ -67,7 +107,9 @@ extension TranscriptTailer {
                         sessionID: state.sessionID,
                         transport: state.transport
                     ),
-                    parentSessionID: state.parentSessionID
+                    parentSessionID: state.parentSessionID,
+                    countsFromStart: state.countsFromStart,
+                    isReplay: isReplay
                 )
             )
         )

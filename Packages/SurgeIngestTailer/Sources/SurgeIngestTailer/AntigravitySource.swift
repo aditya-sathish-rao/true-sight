@@ -109,6 +109,11 @@ struct AntigravityReader: TranscriptFileReader {
                 cacheHitTokens: cacheReadTokens
             ).map(TurnCost.locallyEstimated) ?? .unavailable
 
+        let awaitsUser =
+            record.type == "PLANNER_RESPONSE"
+            && record.status == "DONE"
+            && (record.toolCalls?.isEmpty ?? true)
+
         return SourceEntry(
             projectPath: "Antigravity",
             provider: provider,
@@ -120,16 +125,21 @@ struct AntigravityReader: TranscriptFileReader {
                 currentContextTokens: inputTokens + cacheReadTokens,
                 occurredAt: record.createdAt.flatMap(TranscriptTimestamp.parse),
                 cost: cost,
-                eventID: record.stepIndex.map { "step-\($0)" }
+                eventID: record.stepIndex.map { "step-\($0)" },
+                awaitsUser: awaitsUser
             )
         )
     }
 }
 
+/// Empty placeholder so `tool_calls` array emptiness can be checked without decoding tool names,
+/// arguments, or content.
+private struct EmptyToolCall: Decodable {}
+
 /// The part of one Antigravity transcript line the tailer reads.
 ///
-/// Only metadata and token counts are declared; `content`, `thinking`, and `tool_calls` are never
-/// decoded, stored, logged, or published.
+/// Only metadata and token counts are declared; `content`, `thinking`, and tool call contents are
+/// never decoded, stored, logged, or published.
 struct AntigravityRecord: Decodable {
     let stepIndex: Int?
     let source: String?
@@ -140,6 +150,7 @@ struct AntigravityRecord: Decodable {
     let inputTokens: Int?
     let cacheReadTokens: Int?
     let outputTokens: Int?
+    fileprivate let toolCalls: [EmptyToolCall]?
 
     enum CodingKeys: String, CodingKey {
         case stepIndex = "step_index"
@@ -151,6 +162,7 @@ struct AntigravityRecord: Decodable {
         case inputTokens = "input_tokens"
         case cacheReadTokens = "cache_read_tokens"
         case outputTokens = "output_tokens"
+        case toolCalls = "tool_calls"
     }
 
     init(from decoder: Decoder) throws {
@@ -164,5 +176,6 @@ struct AntigravityRecord: Decodable {
         inputTokens = TokenCount.int(in: container, forKey: .inputTokens)
         cacheReadTokens = TokenCount.int(in: container, forKey: .cacheReadTokens)
         outputTokens = TokenCount.int(in: container, forKey: .outputTokens)
+        toolCalls = try? container.decodeIfPresent([EmptyToolCall].self, forKey: .toolCalls)
     }
 }

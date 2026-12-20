@@ -24,7 +24,8 @@ extension SurgeStateStore {
     func resolveAttributionIfNeeded(forAgentID id: String) {
         guard let root = treeRoot(forAgentID: id) else { return }
         let attribution =
-            root.agent.attribution
+            keyFingerprintAttribution(for: root.agent)
+            ?? root.agent.attribution
             ?? BillingResolver.attribution(
                 harness: root.agent.harness?.kind ?? .generic,
                 modelName: root.agent.modelName,
@@ -35,13 +36,17 @@ extension SurgeStateStore {
 
     func apply(_ attribution: BillingAttribution, toTreeRootedAt rootID: String) {
         for location in allAgentLocations() {
-            guard location.agent.attribution != attribution,
-                treeRoot(forAgentID: location.agent.id)?.agent.id == rootID
-            else { continue }
+            guard treeRoot(forAgentID: location.agent.id)?.agent.id == rootID else { continue }
+            let target = keyFingerprintAttribution(for: location.agent) ?? attribution
+            guard location.agent.attribution != target else { continue }
             var agent = location.agent
-            agent.attribution = attribution
+            agent.attribution = target
             replace(agent, at: location.projectPath)
         }
+    }
+
+    private func keyFingerprintAttribution(for agent: AgentRecord) -> BillingAttribution? {
+        BillingResolver.attribution(keyFingerprint: agent.keyFingerprint, configuration: billing)
     }
 
     /// Re-resolves every tree after the user changes an account or a binding in Settings.
@@ -113,6 +118,10 @@ extension SurgeStateStore {
     /// backwards is a restarted counter, not a refund, so the baseline resets and nothing is booked.
     private func harnessIncrease(_ agent: inout AgentRecord, cumulative: Double?) -> Double? {
         guard let cumulative else { return nil }
+        guard agent.lastHarnessCumulativeUSD != nil || agent.countsFromStart else {
+            agent.lastHarnessCumulativeUSD = cumulative
+            return nil
+        }
         let previous = agent.lastHarnessCumulativeUSD ?? 0
         agent.lastHarnessCumulativeUSD = cumulative
         let increase = cumulative - previous
@@ -211,6 +220,20 @@ extension SurgeStateStore {
         }
         state.book(amount)
         quotaStates[accountID] = state
+    }
+
+    /// Removes balance rows for accounts that Settings no longer configures.
+    public func removeBalances(accountIDs: Set<String>) {
+        guard accountIDs.isEmpty == false else { return }
+        var changed = false
+        for id in accountIDs {
+            if balanceRecords.removeValue(forKey: id) != nil { changed = true }
+            lastKnownBalancesUSD[id] = nil
+            quotaPollDates[id] = nil
+        }
+        if changed {
+            publish(now: clock())
+        }
     }
 
     /// One row per subscription account, rebuilt on every publish so a reset lands even when no

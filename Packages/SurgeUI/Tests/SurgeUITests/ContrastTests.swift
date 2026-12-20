@@ -28,7 +28,7 @@ struct ContrastTests {
 
     @Test func lightModeTextPairsMeetFourPointFiveToOne() throws {
         let lightPairs = SurgeContrastPairs.lightTextPairs
-        #expect(lightPairs.count == 10)
+        #expect(lightPairs.count == 14)
         #expect(lightPairs.allSatisfy { $0.kind == .text })
         #expect(lightPairs.allSatisfy { $0.minimumRatio == 4.5 })
         for pair in lightPairs {
@@ -41,6 +41,7 @@ struct ContrastTests {
         let graphics = SurgeContrastPairs.graphicPairs
         #expect(graphics.allSatisfy { $0.kind == .graphic })
         #expect(graphics.allSatisfy { $0.minimumRatio == 3 })
+        #expect(graphics.contains { $0.name.hasPrefix("light ") })
     }
 
     @Test func computedRatiosMatchTheDesignSystem() throws {

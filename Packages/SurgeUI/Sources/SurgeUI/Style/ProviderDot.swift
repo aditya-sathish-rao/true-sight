@@ -5,6 +5,7 @@ import SwiftUI
 public struct ProviderDot: View {
     private let provider: Provider
     private let size: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(provider: Provider) {
         self.init(provider: provider, size: SurgeUIStyle.providerDotSize)
@@ -17,7 +18,7 @@ public struct ProviderDot: View {
 
     public var body: some View {
         Circle()
-            .fill(provider.color)
+            .fill(provider.color(for: colorScheme))
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

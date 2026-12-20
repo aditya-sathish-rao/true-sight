@@ -11,6 +11,7 @@ struct APIKeysSettingsSection: View {
     @State private var rawKey = ""
     @State private var keyStates: [String: ProviderKeyState] = [:]
     @State private var keyError: String?
+    @Environment(\.colorScheme) private var colorScheme
     private let model: AppModel
 
     private static let supportedProviders: [Provider] = [.deepseek, .openrouter]
@@ -36,7 +37,7 @@ struct APIKeysSettingsSection: View {
             if let keyError {
                 Text(keyError)
                     .font(SurgeTypography.meta)
-                    .foregroundStyle(SurgeColors.alert)
+                    .foregroundStyle(SurgeColors.alert(for: colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
 

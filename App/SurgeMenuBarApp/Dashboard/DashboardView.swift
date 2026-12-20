@@ -73,7 +73,7 @@ struct DashboardView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                "\(MenuBarReadout.spokenUSD(model.todaySpendUSD)) "
+                "\(SurgeFormatting.spokenUSD(model.todaySpendUSD)) "
                     + "\(model.todaySpendSource.label.lowercased()) spent today"
             )
         }
@@ -119,7 +119,7 @@ struct DashboardView: View {
                     .font(SurgeTypography.meta)
                     .monospacedDigit()
             }
-            .foregroundStyle(SurgeColors.caution)
+            .foregroundStyle(SurgeColors.caution(for: colorScheme))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(attentionLabel(model.storeModel.attentionCount))
         } else {

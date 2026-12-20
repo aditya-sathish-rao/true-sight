@@ -23,15 +23,10 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
         }
     }
 
-    private struct AgentTokens: Codable, Sendable, Equatable {
-        var input: Int
-        var output: Int
-        var cacheHit: Int
-        var lastSeenAt: Date
-    }
-
     private var days: [Date: DayTokens]
     private var agentTokens: [String: AgentTokens]
+    private var activeAgents: Set<String>
+    private var seenAgents: Set<String>
     private var calendar: Calendar
 
     private enum CodingKeys: String, CodingKey {
@@ -42,6 +37,8 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
     public init(calendar: Calendar = .current) {
         days = [:]
         agentTokens = [:]
+        activeAgents = []
+        seenAgents = []
         self.calendar = calendar
     }
 
@@ -49,6 +46,8 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         days = try container.decodeIfPresent([Date: DayTokens].self, forKey: .days) ?? [:]
         agentTokens = try container.decodeIfPresent([String: AgentTokens].self, forKey: .agentTokens) ?? [:]
+        activeAgents = []
+        seenAgents = []
         calendar = .current
     }
 
@@ -56,16 +55,38 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
         lhs.days == rhs.days && lhs.agentTokens == rhs.agentTokens
     }
 
-    /// Books what the live workspace sessions have added since the last call and prunes history
-    /// older than `retentionDays`.
+    /// Books what the live workspace sessions have added since the last call and prunes day
+    /// history older than `retentionDays`. Per-session baselines are kept so a resumed transcript
+    /// never re-books its history into today.
     public mutating func record(workspaces: [WorkspaceSession], at now: Date) {
         let day = calendar.startOfDay(for: now)
+        var present: Set<String> = []
         for workspace in workspaces {
             for agent in [workspace.orchestrator] + workspace.workers {
+                guard !agent.isReplaying else { continue }
+                present.insert(agent.id)
+                let current = (
+                    input: max(agent.inputTokens, 0),
+                    output: max(agent.outputTokens, 0),
+                    cacheHit: max(agent.cacheHitTokens, 0)
+                )
                 let previous = agentTokens[agent.id]
-                let inputIncrease = max(agent.inputTokens - (previous?.input ?? 0), 0)
-                let outputIncrease = max(agent.outputTokens - (previous?.output ?? 0), 0)
-                let cacheHitIncrease = max(agent.cacheHitTokens - (previous?.cacheHit ?? 0), 0)
+                let wasActive = activeAgents.contains(agent.id)
+                let returnedAfterAbsence = seenAgents.contains(agent.id) && !wasActive
+                let decreased =
+                    previous.map {
+                        current.input < $0.input || current.output < $0.output || current.cacheHit < $0.cacheHit
+                    } ?? false
+                let plan = LedgerBaselinePlan(
+                    previousIsPartialBaseline: previous?.isPartialBaseline,
+                    countsFromStart: agent.countsFromStart,
+                    wasActive: wasActive,
+                    returnedAfterAbsence: returnedAfterAbsence,
+                    decreased: decreased
+                )
+                let inputIncrease = plan.increase(previous: previous?.input, current: current.input)
+                let outputIncrease = plan.increase(previous: previous?.output, current: current.output)
+                let cacheHitIncrease = plan.increase(previous: previous?.cacheHit, current: current.cacheHit)
 
                 if inputIncrease > 0 || outputIncrease > 0 || cacheHitIncrease > 0 {
                     var record = days[day] ?? DayTokens()
@@ -76,13 +97,16 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
                 }
 
                 agentTokens[agent.id] = AgentTokens(
-                    input: agent.inputTokens,
-                    output: agent.outputTokens,
-                    cacheHit: agent.cacheHitTokens,
-                    lastSeenAt: now
+                    input: plan.baseline(previous: previous?.input, current: current.input),
+                    output: plan.baseline(previous: previous?.output, current: current.output),
+                    cacheHit: plan.baseline(previous: previous?.cacheHit, current: current.cacheHit),
+                    lastSeenAt: now,
+                    isPartialBaseline: plan.baselineIsPartial
                 )
             }
         }
+        activeAgents = present
+        seenAgents.formUnion(present)
         prune(before: calendar.date(byAdding: .day, value: -Self.retentionDays, to: day))
     }
 
@@ -127,9 +151,6 @@ public struct DailyTokenLedger: Codable, Sendable, Equatable {
         for day in days.keys where day < cutoff {
             days[day] = nil
         }
-        for (id, tokens) in agentTokens where tokens.lastSeenAt < cutoff {
-            agentTokens[id] = nil
-        }
     }
 }
 
@@ -143,5 +164,45 @@ public struct TokenSummary: Codable, Sendable, Equatable {
         self.today = today
         self.week = week
         self.month = month
+    }
+}
+
+/// One agent's last-seen counters, kept beside the daily buckets so a relaunch books only the increase.
+private struct AgentTokens: Codable, Sendable, Equatable {
+    var input: Int
+    var output: Int
+    var cacheHit: Int
+    var lastSeenAt: Date
+    var isPartialBaseline: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case input
+        case output
+        case cacheHit
+        case lastSeenAt
+        case isPartialBaseline
+    }
+
+    init(
+        input: Int,
+        output: Int,
+        cacheHit: Int,
+        lastSeenAt: Date,
+        isPartialBaseline: Bool = false
+    ) {
+        self.input = input
+        self.output = output
+        self.cacheHit = cacheHit
+        self.lastSeenAt = lastSeenAt
+        self.isPartialBaseline = isPartialBaseline
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        input = try container.decode(Int.self, forKey: .input)
+        output = try container.decode(Int.self, forKey: .output)
+        cacheHit = try container.decode(Int.self, forKey: .cacheHit)
+        lastSeenAt = try container.decode(Date.self, forKey: .lastSeenAt)
+        isPartialBaseline = try container.decodeIfPresent(Bool.self, forKey: .isPartialBaseline) ?? false
     }
 }

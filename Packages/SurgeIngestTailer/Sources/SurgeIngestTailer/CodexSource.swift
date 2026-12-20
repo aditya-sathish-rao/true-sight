@@ -49,9 +49,23 @@ struct CodexReader: TranscriptFileReader {
     private var projectPath: String?
     private var harnessVersion: String?
     private var previousTotalUsage: CodexTokenUsage?
+    private var lastContextTokens: Int = 0
 
     init(pricing: PricingTable) {
         self.pricing = pricing
+    }
+
+    mutating func prepareForResume(from url: URL, offset: UInt64) {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return }
+        defer { try? handle.close() }
+        let resume = Self.resumeState(before: offset, in: handle)
+        previousTotalUsage = resume.previousTotalUsage
+        if let model = resume.model {
+            self.model = model
+        }
+        if let lastContextTokens = resume.lastContextTokens {
+            self.lastContextTokens = lastContextTokens
+        }
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
@@ -73,6 +87,9 @@ struct CodexReader: TranscriptFileReader {
             }
             return SourceEntry(projectPath: projectPath, harnessVersion: harnessVersion)
         case "event_msg":
+            if record.payload?.type == "task_complete" {
+                return taskComplete(from: record)
+            }
             guard record.payload?.type == "token_count" else { return SourceEntry() }
             return turn(from: record)
         default:
@@ -103,10 +120,12 @@ struct CodexReader: TranscriptFileReader {
             previousTotalUsage = totalUsage
         }
 
-        let inputTokens = max(0, turnUsage.inputTokens)
-        let cacheHitTokens = max(0, turnUsage.cachedInputTokens)
+        let rawInputTokens = max(0, turnUsage.inputTokens)
+        let cacheHitTokens = min(max(0, turnUsage.cachedInputTokens), rawInputTokens)
+        let inputTokens = rawInputTokens - cacheHitTokens
         let outputTokens = max(0, turnUsage.outputTokens)
-        let currentContextTokens = inputTokens + cacheHitTokens
+        let currentContextTokens = rawInputTokens
+        lastContextTokens = currentContextTokens
         let cost =
             pricing.estimatedCostUSD(
                 forModel: modelName,
@@ -125,10 +144,96 @@ struct CodexReader: TranscriptFileReader {
                 cacheHitTokens: cacheHitTokens,
                 currentContextTokens: currentContextTokens,
                 occurredAt: record.timestamp.flatMap(TranscriptTimestamp.parse),
-                cost: cost
+                cost: cost,
+                maxContextWindow: info.modelContextWindow
             ),
             harnessVersion: harnessVersion,
             modelContextWindow: info.modelContextWindow
+        )
+    }
+
+    private struct ResumeState {
+        var previousTotalUsage: CodexTokenUsage?
+        var model: String?
+        var lastContextTokens: Int?
+        var pendingContextTotal: CodexTokenUsage?
+        var contextResolved = false
+    }
+
+    private static func resumeState(before offset: UInt64, in handle: FileHandle) -> ResumeState {
+        var state = ResumeState()
+        scanLinesBackward(in: handle, before: offset) { line in
+            guard let record = try? JSONDecoder().decode(CodexRecord.self, from: Data(line)) else {
+                return false
+            }
+            apply(record: record, to: &state)
+            return state.previousTotalUsage != nil && state.model != nil && state.contextResolved
+        }
+        if !state.contextResolved, let pending = state.pendingContextTotal {
+            state.lastContextTokens = max(0, pending.inputTokens)
+        }
+        return state
+    }
+
+    private static func apply(record: CodexRecord, to state: inout ResumeState) {
+        if record.type == "turn_context" {
+            applyModel(record, to: &state)
+        } else if let info = tokenCountInfo(record) {
+            applyTokenCount(info, to: &state)
+        }
+    }
+
+    private static func applyModel(_ record: CodexRecord, to state: inout ResumeState) {
+        guard state.model == nil, let name = record.payload?.model, !name.isEmpty else { return }
+        state.model = name
+    }
+
+    private static func tokenCountInfo(_ record: CodexRecord) -> CodexTokenInfo? {
+        guard record.type == "event_msg", record.payload?.type == "token_count" else { return nil }
+        guard let info = record.payload?.info else { return nil }
+        guard info.lastTokenUsage != nil || info.totalTokenUsage != nil else { return nil }
+        return info
+    }
+
+    private static func applyTokenCount(_ info: CodexTokenInfo, to state: inout ResumeState) {
+        if state.previousTotalUsage == nil, let total = info.totalTokenUsage {
+            state.previousTotalUsage = total
+        }
+        if !state.contextResolved {
+            updateContextTokens(from: info, in: &state)
+        }
+    }
+
+    private static func updateContextTokens(from info: CodexTokenInfo, in state: inout ResumeState) {
+        if let pending = state.pendingContextTotal {
+            guard let older = info.totalTokenUsage else { return }
+            state.lastContextTokens = max(0, pending.delta(from: older).inputTokens)
+            state.contextResolved = true
+            state.pendingContextTotal = nil
+        } else if let last = info.lastTokenUsage {
+            state.lastContextTokens = max(0, last.inputTokens)
+            state.contextResolved = true
+        } else if let total = info.totalTokenUsage {
+            state.pendingContextTotal = total
+        }
+    }
+
+    private func taskComplete(from record: CodexRecord) -> SourceEntry {
+        guard let modelName = model else { return SourceEntry() }
+        return SourceEntry(
+            projectPath: projectPath,
+            provider: CodexAdapter.provider,
+            turn: SourceTurn(
+                model: modelName,
+                inputTokens: 0,
+                outputTokens: 0,
+                cacheHitTokens: 0,
+                currentContextTokens: lastContextTokens,
+                occurredAt: record.timestamp.flatMap(TranscriptTimestamp.parse),
+                cost: .unavailable,
+                awaitsUser: true
+            ),
+            harnessVersion: harnessVersion
         )
     }
 }

@@ -23,11 +23,11 @@ public struct HarnessIcon: View {
 
     private var color: Color {
         switch kind {
-        case .claudeCode: SurgeColors.caution
-        case .codex: SurgeColors.emerald
-        case .antigravity: SurgeColors.violet
-        case .piAgent: SurgeColors.cobalt
-        case .opencode: SurgeColors.magenta
+        case .claudeCode: SurgeColors.caution(for: colorScheme)
+        case .codex: SurgeColors.emerald(for: colorScheme)
+        case .antigravity: SurgeColors.violet(for: colorScheme)
+        case .piAgent: SurgeColors.cobalt(for: colorScheme)
+        case .opencode: SurgeColors.magenta(for: colorScheme)
         case .generic: SurgeInk.secondary(for: colorScheme)
         }
     }

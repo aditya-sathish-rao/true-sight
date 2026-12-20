@@ -31,6 +31,38 @@ public enum SurgeColors {
         }
     }
 
+    public static func lime(for scheme: ColorScheme) -> Color {
+        adaptive(scheme, light: 0x6E7500, dark: lime)
+    }
+
+    public static func green(for scheme: ColorScheme) -> Color {
+        adaptive(scheme, light: 0x007A4D, dark: green)
+    }
+
+    public static func emerald(for scheme: ColorScheme) -> Color {
+        adaptive(scheme, light: 0x0A6B55, dark: emerald)
+    }
+
+    public static func cobalt(for scheme: ColorScheme) -> Color {
+        adaptive(scheme, light: 0x256BDB, dark: cobalt)
+    }
+
+    public static func magenta(for scheme: ColorScheme) -> Color {
+        adaptive(scheme, light: 0xA62A9F, dark: magenta)
+    }
+
+    public static func violet(for scheme: ColorScheme) -> Color {
+        adaptive(scheme, light: 0x8446B0, dark: violet)
+    }
+
+    public static func alert(for scheme: ColorScheme) -> Color {
+        adaptive(scheme, light: 0xB3261E, dark: alert)
+    }
+
+    public static func caution(for scheme: ColorScheme) -> Color {
+        adaptive(scheme, light: 0xA34E00, dark: caution)
+    }
+
     public static func hairline(
         for scheme: ColorScheme,
         contrast: ColorSchemeContrast = .standard
@@ -44,6 +76,14 @@ public enum SurgeColors {
             contrast == .increased ? hairlineIncreasedContrast : hairline
         }
     }
+
+    private static func adaptive(_ scheme: ColorScheme, light: UInt32, dark: Color) -> Color {
+        switch scheme {
+        case .light: Color(hex: light)
+        case .dark: dark
+        @unknown default: dark
+        }
+    }
 }
 
 extension Color {
@@ -53,14 +93,16 @@ extension Color {
 }
 
 extension Provider {
-    public var color: Color {
+    public var color: Color { color(for: .dark) }
+
+    public func color(for scheme: ColorScheme) -> Color {
         switch self {
-        case .anthropic: SurgeColors.lime
-        case .deepseek: SurgeColors.green
-        case .openrouter: SurgeColors.magenta
-        case .openai: SurgeColors.emerald
-        case .google: SurgeColors.cobalt
-        case .other: SurgeColors.violet
+        case .anthropic: SurgeColors.lime(for: scheme)
+        case .deepseek: SurgeColors.green(for: scheme)
+        case .openrouter: SurgeColors.magenta(for: scheme)
+        case .openai: SurgeColors.emerald(for: scheme)
+        case .google: SurgeColors.cobalt(for: scheme)
+        case .other: SurgeColors.violet(for: scheme)
         }
     }
 }

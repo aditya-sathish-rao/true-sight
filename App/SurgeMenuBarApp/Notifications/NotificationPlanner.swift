@@ -84,7 +84,7 @@ struct NotificationPlanner: Equatable {
                 agentID: agent.id,
                 kind: .stalled,
                 level: options.stallTimeSensitive ? .timeSensitive : .active,
-                title: "\(agent.modelName) stalled",
+                title: "\(agent.modelName) possibly stalled",
                 body: "No tokens for \(Self.spokenDuration(since: since, now: now)) in \(agent.workspaceName)."
             )
         case .done:
@@ -93,8 +93,8 @@ struct NotificationPlanner: Equatable {
                 agentID: agent.id,
                 kind: .done,
                 level: .passive,
-                title: "\(agent.modelName) finished",
-                body: "Session ended in \(agent.workspaceName)."
+                title: "\(agent.modelName) inactive",
+                body: "No recent activity in \(agent.workspaceName)."
             )
         case .working, .compacting, .idle, .noSignal:
             return nil

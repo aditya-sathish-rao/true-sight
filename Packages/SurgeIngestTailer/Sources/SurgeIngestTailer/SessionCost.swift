@@ -71,7 +71,7 @@ struct SessionCostAccumulator: Equatable {
     private(set) var locallyEstimatedUSD: Double?
     private(set) var unavailableTurnCount = 0
 
-    mutating func add(_ cost: TurnCost) {
+    mutating func add(_ cost: TurnCost, tokenCount: Int) {
         switch cost {
         case .providerReported(let amount):
             providerReportedUSD = (providerReportedUSD ?? 0) + amount
@@ -80,7 +80,9 @@ struct SessionCostAccumulator: Equatable {
         case .locallyEstimated(let amount):
             locallyEstimatedUSD = (locallyEstimatedUSD ?? 0) + amount
         case .unavailable:
-            unavailableTurnCount += 1
+            if tokenCount > 0 {
+                unavailableTurnCount += 1
+            }
         }
     }
 

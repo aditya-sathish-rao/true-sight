@@ -20,7 +20,7 @@ struct WidgetHeaderRow: View {
         HStack(spacing: 4) {
             Text(title)
                 .font(WidgetStyle.heading)
-                .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                 .lineLimit(1)
             Spacer(minLength: 4)
             if needsYou > 0 {
@@ -102,7 +102,7 @@ struct WidgetBalancesRow: View {
                 Text(qualifier)
                     .font(WidgetStyle.meta)
                     .foregroundStyle(
-                        presentation.qualifierColor
+                        presentation.qualifierColor(for: colorScheme)
                             ?? SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
                     )
             }

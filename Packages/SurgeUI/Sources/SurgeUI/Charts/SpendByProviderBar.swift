@@ -95,7 +95,7 @@ public struct SpendByProviderBar: View {
             HStack(spacing: SurgeUIStyle.chartBarGap) {
                 ForEach(shares) { share in
                     RoundedRectangle(cornerRadius: SurgeUIStyle.proportionalBarRadius)
-                        .fill(share.provider.color)
+                        .fill(share.provider.color(for: colorScheme))
                         .frame(width: max(available * CGFloat(share.fraction), 2))
                 }
             }
@@ -103,6 +103,7 @@ public struct SpendByProviderBar: View {
         .frame(height: SurgeUIStyle.proportionalBarHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(barAccessibilityLabel)
+        .accessibilityChartDescriptor(SpendByProviderChartDescriptor(shares: shares))
     }
 
     private func legendRow(_ share: SpendShare) -> some View {
@@ -127,7 +128,6 @@ public struct SpendByProviderBar: View {
     }
 
     private var barAccessibilityLabel: String {
-        guard !shares.isEmpty else { return "No spend today" }
-        return "Spend by provider today. " + shares.map(\.accessibilityLabel).joined(separator: ". ")
+        ChartAccessibility.shareSummary(shares: shares)
     }
 }

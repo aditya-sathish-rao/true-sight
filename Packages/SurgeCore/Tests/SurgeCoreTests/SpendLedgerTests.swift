@@ -4,25 +4,27 @@ import Testing
 
 @Suite("Daily spend ledger")
 struct SpendLedgerTests {
-    private let calendar: Calendar = {
+    let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
         return calendar
     }()
 
-    private var now: Date { calendar.startOfDay(for: SurgeFixtures.referenceDate).addingTimeInterval(12 * 3600) }
+    var now: Date { calendar.startOfDay(for: SurgeFixtures.referenceDate).addingTimeInterval(12 * 3600) }
 
-    private func day(_ offset: Int) -> Date {
+    func day(_ offset: Int) -> Date {
         calendar.date(byAdding: .day, value: offset, to: now) ?? now
     }
 
-    private func agent(
+    func agent(
         _ id: String,
         provider: String,
         cost: Double,
         source: CostSource?,
         account: String? = "deepseek",
-        harness: HarnessIdentity? = nil
+        harness: HarnessIdentity? = nil,
+        countsFromStart: Bool = true,
+        isReplaying: Bool = false
     ) -> AgentNode {
         AgentNode(
             id: id,
@@ -33,11 +35,13 @@ struct SpendLedgerTests {
             costSource: source,
             lastTokenAt: now,
             harness: harness,
-            billingAccount: account.flatMap { id in BillingAccount.standard.first { $0.id == id } }
+            billingAccount: account.flatMap { id in BillingAccount.standard.first { $0.id == id } },
+            countsFromStart: countsFromStart,
+            isReplaying: isReplaying
         )
     }
 
-    private func workspace(_ agents: [AgentNode]) -> WorkspaceSession {
+    func workspace(_ agents: [AgentNode]) -> WorkspaceSession {
         WorkspaceSession(
             projectPath: "/Users/dev/code/surge",
             orchestrator: agents[0],
@@ -45,11 +49,11 @@ struct SpendLedgerTests {
         )
     }
 
-    private func balance(_ provider: String, _ amount: Double) -> AccountBalance {
+    func balance(_ provider: String, _ amount: Double) -> AccountBalance {
         AccountBalance(provider: provider, amountUSD: amount, lastPolledAt: now)
     }
 
-    private var delta: Double { 0.000_001 }
+    var delta: Double { 0.000_001 }
 
     @Test func spendIsGroupedByProviderFamilyAndNeverByHarnessName() {
         var ledger = DailySpendLedger(calendar: calendar)
@@ -86,6 +90,49 @@ struct SpendLedgerTests {
         #expect(abs(ledger.todayTotal(at: now) - 0.58) < delta)
         #expect(ledger.todaySource(at: now) == .balanceDerived)
         #expect(abs(ledger.todayPoint(at: now).spend(for: .deepseek) - 0.58) < delta)
+    }
+
+    @Test func balancesAreMeasuredPerAccountIDNotPerProvider() throws {
+        let standard = try #require(BillingAccount.standard.first { $0.id == "deepseek" })
+        let named = BillingAccount(
+            id: "deepseek-work",
+            family: .deepseek,
+            credentialRef: "deepseek-work",
+            authority: .balanceDerived,
+            keyFingerprint: "abc123"
+        )
+        let standardRow = AccountBalance(provider: "deepseek", amountUSD: 12.40, lastPolledAt: now)
+        let namedRow = AccountBalance(
+            provider: "deepseek",
+            amountUSD: 5.00,
+            lastPolledAt: now,
+            accountID: "deepseek-work",
+            displayName: "DeepSeek Work"
+        )
+        let seed = SurgeSnapshot(
+            generatedAt: now.addingTimeInterval(-600),
+            workspaces: [],
+            balances: [standardRow, namedRow],
+            dailySpend: []
+        )
+        var ledger = DailySpendLedger(seed: seed, accounts: [standard, named], calendar: calendar)
+
+        // A poll with both rows unchanged must not look like movement between same-provider keys.
+        ledger.record(workspaces: [], balances: [standardRow, namedRow], at: now)
+        #expect(ledger.todayTotal(at: now) == 0)
+
+        // Only the named account dropped, so the drop belongs to it and is counted once.
+        let droppedNamed = AccountBalance(
+            provider: "deepseek",
+            amountUSD: 4.60,
+            lastPolledAt: now.addingTimeInterval(60),
+            accountID: "deepseek-work",
+            displayName: "DeepSeek Work"
+        )
+        ledger.record(workspaces: [], balances: [standardRow, droppedNamed], at: now)
+        #expect(abs(ledger.todayTotal(at: now) - 0.40) < delta)
+        #expect(ledger.todaySource(at: now) == .balanceDerived)
+        #expect(abs(ledger.todayPoint(at: now).spend(for: .deepseek) - 0.40) < delta)
     }
 
     @Test func aTopUpIsMoneyAddedAndNeverSpend() {
@@ -211,16 +258,26 @@ struct SpendLedgerTests {
         #expect(ledger.todayPoint(at: now).spendByProvider == ["other": 0.02])
     }
 
-    @Test func aLedgerKeepsOnlyTheRetentionWindow() {
-        var ledger = DailySpendLedger(calendar: calendar)
-        let old = agent("worker-old", provider: "deepseek", cost: 0.02, source: .harnessReported)
-        let oldDay = day(-20)
-        ledger.record(workspaces: [workspace([old])], at: oldDay)
-        #expect(abs(ledger.todayTotal(at: oldDay) - 0.02) < delta)
+    @Test func resumedAgentStartingAtEOFBooksItsNewCost() {
+        let seeded = agent("session-1", provider: "deepseek", cost: 0.50, source: .estimated)
+        let seed = SurgeSnapshot(
+            generatedAt: now.addingTimeInterval(-600),
+            workspaces: [workspace([seeded])],
+            balances: [],
+            dailySpend: []
+        )
+        var ledger = DailySpendLedger(seed: seed, calendar: calendar)
+        let resumed = agent(
+            "session-1",
+            provider: "deepseek",
+            cost: 0.05,
+            source: .estimated,
+            countsFromStart: false
+        )
 
-        ledger.record(workspaces: [], at: now)
+        ledger.record(workspaces: [workspace([resumed])], at: now)
 
-        #expect(ledger.todayTotal(at: oldDay) == 0)
-        #expect(ledger.lastDays(DailySpendLedger.retentionDays, at: now).count == DailySpendLedger.retentionDays)
+        #expect(abs(ledger.todayTotal(at: now) - 0.05) < delta)
     }
+
 }

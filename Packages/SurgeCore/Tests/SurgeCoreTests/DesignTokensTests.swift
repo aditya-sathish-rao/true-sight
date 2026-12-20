@@ -82,10 +82,10 @@ struct DesignTokensTests {
             }
         }
 
-        for provider in [Provider.openai, Provider.google] {
+        for provider in Provider.allCases {
             for scheme in [ColorScheme.light, ColorScheme.dark] {
-                #expect(try contrastRatio(provider.color, on: SurgeColors.card(for: scheme)) >= 3.0)
-                #expect(try contrastRatio(provider.color, on: SurgeColors.tile(for: scheme)) >= 3.0)
+                #expect(try contrastRatio(provider.color(for: scheme), on: SurgeColors.card(for: scheme)) >= 3.0)
+                #expect(try contrastRatio(provider.color(for: scheme), on: SurgeColors.tile(for: scheme)) >= 3.0)
             }
         }
     }

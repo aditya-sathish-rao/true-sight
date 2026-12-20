@@ -36,27 +36,35 @@ public enum SurgeFormatting {
         return "\(seconds / 3600)h"
     }
 
+    /// The PRD's word for a state, with no elapsed time. Surfaces that let a system timer count the
+    /// elapsed time themselves show this rather than a label with the time already in it.
+    public static func statusWord(_ status: AgentStatus) -> String {
+        switch status {
+        case .working: "Working"
+        case .waitingForYou: "Waiting for you"
+        case .stalled: "Possibly stalled"
+        case .compacting: "Compacting"
+        case .idle: "Idle"
+        case .done: "Inactive"
+        case .noSignal: "No signal"
+        }
+    }
+
     public static func statusLabel(
         _ status: AgentStatus,
         now: Date,
         lastActivityAt: Date? = nil
     ) -> String {
         switch status {
-        case .working:
-            return "Working"
-        case .waitingForYou:
-            return "Waiting for you"
         case .stalled(let since):
-            return "Stalled \(duration(since: since, now: now))"
-        case .compacting:
-            return "Compacting"
+            return "\(statusWord(status)) \(duration(since: since, now: now))"
         case .idle(let since):
-            return "Idle \(minutesDuration(since: since, now: now))"
+            return "\(statusWord(status)) \(minutesDuration(since: since, now: now))"
         case .done:
-            guard let lastActivityAt else { return "Done" }
-            return "Done · \(minutesDuration(since: lastActivityAt, now: now))"
-        case .noSignal:
-            return "No signal"
+            guard let lastActivityAt else { return statusWord(status) }
+            return "\(statusWord(status)) · \(minutesDuration(since: lastActivityAt, now: now))"
+        default:
+            return statusWord(status)
         }
     }
 
@@ -75,10 +83,75 @@ public enum SurgeFormatting {
         }
     }
 
+    @available(*, deprecated, message: "Use menuBarSummary(orchestrators:workers:spend:) for the menu bar readout.")
     public static func menuBarReadout(orchestrators: Int, workers: Int, spend: SpendFigure) -> String {
         let orchestratorWord = orchestrators == 1 ? "Orch" : "Orchs"
         let workerWord = workers == 1 ? "Worker" : "Workers"
         return "\(orchestrators) \(orchestratorWord), \(workers) \(workerWord), \(spend.displayText)"
+    }
+
+    /// "1 Orch, 2 Workers, $1.42". A count of zero is left out, so four orchestrators and no
+    /// workers read "4 Orchs, $4.58" rather than carrying a dead "0 Workers" field. Nil when
+    /// there is nothing worth saying, so the item stays a bare glyph.
+    public static func menuBarSummary(
+        orchestrators: Int,
+        workers: Int,
+        spend: SpendFigure
+    ) -> String? {
+        let fields = [
+            orchestratorField(orchestrators),
+            workerField(workers),
+            spendField(spend, agentCount: orchestrators + workers),
+        ].compactMap { $0 }
+        return fields.isEmpty ? nil : fields.joined(separator: ", ")
+    }
+
+    /// True when the menu bar has a spend figure worth showing. An amount nothing could report is
+    /// left out, and so is a zero from a day with no agents running.
+    public static func menuBarShowsSpend(agentCount: Int, spend: SpendFigure) -> Bool {
+        spend.source != .unavailable && (agentCount > 0 || Int((spend.amountUSD * 100).rounded()) > 0)
+    }
+
+    private static func orchestratorField(_ orchestrators: Int) -> String? {
+        guard orchestrators > 0 else { return nil }
+        return "\(orchestrators) \(orchestrators == 1 ? "Orch" : "Orchs")"
+    }
+
+    private static func workerField(_ workers: Int) -> String? {
+        guard workers > 0 else { return nil }
+        return workers == 1 ? "1 Worker" : "\(workers) Workers"
+    }
+
+    private static func spendField(_ spend: SpendFigure, agentCount: Int) -> String? {
+        guard menuBarShowsSpend(agentCount: agentCount, spend: spend) else { return nil }
+        return spend.amountText
+    }
+
+    /// The running agents and anything that needs the user, as one spoken clause. The total count
+    /// is always said when more than one agent runs, and the attention clause appears exactly once.
+    public static func menuBarRunDescription(agentCount: Int, attentionCount: Int) -> String {
+        guard agentCount > 0 else { return "No agents running" }
+        guard attentionCount > 0 else { return agentCount == 1 ? "1 agent" : "\(agentCount) agents" }
+        guard attentionCount > 1 else {
+            return agentCount == 1 ? "1 agent needs you" : "\(agentCount) agents, 1 needs you"
+        }
+        return "\(agentCount) agents, \(attentionCount) need you"
+    }
+
+    /// Money the way a person says it: "16 dollars 91", "1 dollar", "50 cents". A cents value
+    /// below ten keeps the word so it is not read as padded digits.
+    public static func spokenUSD(_ amount: Double) -> String {
+        let totalCents = max(Int((amount * 100).rounded()), 0)
+        let dollars = totalCents / 100
+        let cents = totalCents % 100
+        guard dollars > 0 else {
+            guard cents > 0 else { return "0 dollars" }
+            return cents == 1 ? "1 cent" : "\(cents) cents"
+        }
+        let dollarPart = dollars == 1 ? "1 dollar" : "\(dollars) dollars"
+        guard cents > 0 else { return dollarPart }
+        guard cents < 10 else { return "\(dollarPart) \(cents)" }
+        return "\(dollarPart) \(cents) \(cents == 1 ? "cent" : "cents")"
     }
 
     /// The number and its label as one string, or the word unavailable when there is no figure.

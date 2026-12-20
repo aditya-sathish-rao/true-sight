@@ -150,10 +150,12 @@ public struct BalancePresentation: Sendable, Equatable {
         }
     }
 
-    public var qualifierColor: Color? {
+    public var qualifierColor: Color? { qualifierColor(for: .dark) }
+
+    public func qualifierColor(for scheme: ColorScheme) -> Color? {
         switch level {
-        case .low: SurgeColors.caution
-        case .empty: SurgeColors.alert
+        case .low: SurgeColors.caution(for: scheme)
+        case .empty: SurgeColors.alert(for: scheme)
         case .normal, nil: nil
         }
     }
@@ -259,7 +261,7 @@ public struct BalancesCard: View {
                     Text(qualifier)
                         .font(SurgeUIFont.balanceQualifier)
                         .foregroundStyle(
-                            presentation.qualifierColor
+                            presentation.qualifierColor(for: colorScheme)
                                 ?? SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
                         )
                 }
@@ -280,7 +282,7 @@ public struct BalancesCard: View {
 
     private func quotaBar(fraction: Double, presentation: BalancePresentation) -> some View {
         let clamped = min(max(fraction, 0), 1)
-        let fillColor = presentation.qualifierColor ?? presentation.provider.color
+        let fillColor = presentation.qualifierColor(for: colorScheme) ?? presentation.provider.color(for: colorScheme)
         return GeometryReader { proxy in
             let width = max(proxy.size.width, 0)
             ZStack(alignment: .leading) {

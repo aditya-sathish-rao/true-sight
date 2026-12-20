@@ -39,6 +39,15 @@ struct NavigationTextTests {
         #expect(chips[0].id == "all")
     }
 
+    @Test func theCurrentChipFollowsTheSelectionAndFallsBackToAll() {
+        let chips = WorkspaceChip.make(for: SurgeFixtures.workspaces)
+
+        #expect(chips.current(for: .all).title == "All")
+        #expect(chips.current(for: .workspace(SurgeFixtures.workspaces[1].id)).title == "docs-site")
+        #expect(chips.current(for: .workspace(UUID())).title == "All")
+        #expect(chips.current(for: .workspace(UUID())).agentCount == 7)
+    }
+
     @Test func noWorkspacesStillShowsTheAllChip() {
         let chips = WorkspaceChip.make(for: [])
 

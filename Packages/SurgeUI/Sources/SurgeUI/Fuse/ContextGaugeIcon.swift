@@ -46,11 +46,11 @@ public struct ContextGaugeIcon: View {
             if clampedRatio <= 0 {
                 return SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
             }
-            return colorScheme == .light ? SurgeColors.emerald : SurgeColors.green
+            return colorScheme == .light ? SurgeColors.emerald(for: colorScheme) : SurgeColors.green(for: colorScheme)
         case .high:
-            return SurgeColors.caution
+            return SurgeColors.caution(for: colorScheme)
         case .nearLimit:
-            return SurgeColors.alert
+            return SurgeColors.alert(for: colorScheme)
         }
     }
 }

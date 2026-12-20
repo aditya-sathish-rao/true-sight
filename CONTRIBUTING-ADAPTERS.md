@@ -36,7 +36,7 @@ Create `Packages/SurgeIngestTailer/Sources/SurgeIngestTailer/<Name>Source.swift`
 
 ### Strict privacy rule
 
-`Decodable` structs in your reader must declare **only** metadata and token/cost fields (such as `timestamp`, `model`, `cwd`, `sessionId`, `usage`, `cost`, and record/parent IDs). Never declare `content`, `prompt`, `message`, `text`, `arguments`, or `output` keys in `Decodable` models. `JSONDecoder` skips unmapped keys, so prompt, response, and tool-output text never enters memory.
+`Decodable` structs in your reader must declare **only** metadata and token/cost fields (such as `timestamp`, `model`, `cwd`, `sessionId`, `usage`, `cost`, and record/parent IDs). Never declare content-bearing keys such as `content`, `prompt`, `text`, `arguments`, or `output` in `Decodable` models. `JSONDecoder` skips unmapped keys, so prompt, response, and tool-output text never enters memory.
 
 ### Implementation notes
 
@@ -44,6 +44,7 @@ Create `Packages/SurgeIngestTailer/Sources/SurgeIngestTailer/<Name>Source.swift`
 - Keep any cross-line state (such as current model, `projectPath`, `harnessVersion`, or previous cumulative token totals) as properties on your `TranscriptFileReader` struct so the tailer never re-reads earlier bytes.
 - Set `SourceCapabilities` accurately. If a harness does not report USD cost, set `providesCost: false` and return `.locallyEstimated(...)` or `.unavailable` in `TurnCost` rather than inventing numbers.
 - Set `eventID` on `SourceTurn` when the log format includes a record ID so repeated writes are deduplicated.
+- Set `awaitsUser` on `SourceTurn` only when the record itself says the agent stopped and is waiting on the user, for example a completed step with no pending tool call. The tailer clears the flag for any session that names a parent, so a sub-agent transcript never shows Waiting for you.
 
 ## 4. Wire the tailer and write tests
 

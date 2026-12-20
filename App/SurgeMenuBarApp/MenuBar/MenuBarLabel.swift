@@ -1,16 +1,21 @@
+import AppKit
 import SwiftUI
 
-/// The menu bar item: a single compact template glyph (`exclamationmark.triangle.fill` when any
-/// agent needs the user, otherwise `bolt.fill`).
+/// The menu bar item: one compact template glyph, the attention triangle when anything needs the
+/// user and the bolt otherwise. It never animates; the swap is an instant change.
+///
+/// The short readout lives in the accessibility label, so VoiceOver still speaks the counts and
+/// spend while the bar itself stays a single glyph.
 struct MenuBarLabel: View {
     let model: AppModel
 
-    private var readout: MenuBarReadout { model.readout }
-
     var body: some View {
-        Image(systemName: readout.needsYou ? "exclamationmark.triangle.fill" : "bolt.fill")
-            .font(.system(size: 14))
-            .imageScale(.medium)
+        let readout = model.readout
+        Image(systemName: readout.symbolName)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(readout.accessibilityLabel)
+            // Nothing in the bar animates, the swap to the attention glyph included: it is an
+            // instant swap, so no inherited animation may land on it.
+            .transaction { $0.animation = nil }
     }
 }

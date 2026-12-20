@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var keyStates: [Provider: ProviderKeyState] = [:]
     @State private var drafts: [Provider: String] = [:]
     @State private var keyError: String?
+    @Environment(\.colorScheme) private var colorScheme
     private let model: AppModel
 
     /// Only the providers whose keys Surge actually uses. Anthropic is read from local
@@ -80,7 +81,7 @@ struct SettingsView: View {
                 if let keyError {
                     Text(keyError)
                         .font(SurgeTypography.meta)
-                        .foregroundStyle(SurgeColors.alert)
+                        .foregroundStyle(SurgeColors.alert(for: colorScheme))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 caption(

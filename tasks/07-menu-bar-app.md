@@ -43,11 +43,11 @@ Signing is deferred, so the App Group entitlement cannot be used. Put the snapsh
 - Reload trigger rules and the 60-second ceiling
 - Atomic write never leaves a partial file readable
 - Notification level chosen for each state and opt-in combination
-- Menu bar readout text and the accessibility label ("Surge. 5 agents, 2 need you. 16 dollars 91 spent today.")
+- Menu bar glyph choice and the accessibility label ("Surge. 5 agents, 2 need you. 16 dollars 91 spent today.")
 
 ## Ask the user before deciding
 
-- Decided: use the PRD short text readout. If it is too wide for a crowded menu bar, tell the user rather than switching to one number.
+- Decided: the menu bar shows one compact template glyph, with the counts and spend in its accessibility label. See `AGENTS.md`.
 - What "Reset Today's Counters" does, if at all (design file only).
 - App icon: placeholder until supplied.
 

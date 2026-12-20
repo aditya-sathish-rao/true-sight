@@ -127,6 +127,7 @@ struct TurnFixture {
     var parentUuid: String?
     var isSidechain: Bool?
     var version: String?
+    var stopReason: String?
 }
 
 enum TranscriptFixtures {
@@ -144,15 +145,19 @@ enum TranscriptFixtures {
         if let cacheCreation = turn.cacheCreation {
             usage["cache_creation_input_tokens"] = cacheCreation
         }
+        var message: [String: Any] = [
+            "model": turn.model,
+            "usage": usage,
+        ]
+        if let stopReason = turn.stopReason {
+            message["stop_reason"] = stopReason
+        }
         var record: [String: Any] = [
             "type": "assistant",
             "sessionId": turn.session,
             "cwd": turn.cwd,
             "timestamp": turn.timestamp,
-            "message": [
-                "model": turn.model,
-                "usage": usage,
-            ],
+            "message": message,
         ]
         if let uuid = turn.uuid { record["uuid"] = uuid }
         if let parentUuid = turn.parentUuid { record["parentUuid"] = parentUuid }
@@ -205,6 +210,7 @@ struct PiTurnFixture {
     /// Nil leaves `totalFromProvider` out, which pi treats as its own estimate.
     var totalFromProvider: Bool?
     var timestamp = "2026-11-18T10:00:00.000Z"
+    var stopReason: String = "stop"
     var content = "assistant text"
 }
 
@@ -253,7 +259,7 @@ enum PiSessionFixtures {
             "role": "assistant",
             "content": [["type": "text", "text": turn.content]],
             "usage": usage,
-            "stopReason": "stop",
+            "stopReason": turn.stopReason,
             "timestamp": 1_794_996_000_000,
         ]
         if let model = turn.model {

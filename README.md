@@ -11,12 +11,16 @@ A native macOS menu bar app and desktop widget for live multi-agent swarms. Watc
 | ![Surge Light](docs/media/popover-light.png) | ![Surge Dark](docs/media/popover-dark.png) |
 -->
 
+> Status: in progress. The app, the widget and the six Swift packages are implemented and working. What remains is polish, end-to-end hardening and packaging. See [`tasks/`](tasks/).
+
 ## What Surge supports today
 
 - **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity, and pi, including sub-agent trees.
+- **Provisional status signals**: host-reported waiting status shows Waiting for you and notifies; ordinary transcript turn ends settle to Idle instead of raising attention.
+- **Open App or Reveal Working Directory**: a row action opens the host app Surge can identify (Antigravity, or the single running terminal or IDE) and otherwise reveals the project folder. It never guesses a specific tab, pane or window.
 - **Local pass-through proxy**: DeepSeek and OpenRouter workers via `127.0.0.1:8899` with exact routed model IDs and per-key caps.
 - **Native macOS Light and Dark mode**: Adaptive menu bar popover, floating panel, and desktop widgets.
-- **Desktop widgets**: Small, Medium, and Large "Surge" widgets backed by a debounced App Group snapshot.
+- **Desktop widgets**: Small, Medium, and Large "Surge" widgets backed by a debounced snapshot.
 
 **What it is not**: Surge is not a 100-provider billing dashboard. It is built specifically for watching live multi-agent swarms from one native macOS window.
 
@@ -38,19 +42,9 @@ A native macOS menu bar app and desktop widget for live multi-agent swarms. Watc
 
 ## Install
 
-### Homebrew Cask or DMG (GitHub Releases)
-
-Install the latest signed release via Homebrew Cask:
-
-```sh
-brew install --cask surge
-```
-
-Or download the signed `.dmg` from [GitHub Releases](../../releases) and drag `Surge.app` to `/Applications`.
-
 ### Build from source
 
-Requires macOS 14 (Sonoma) or later, full Xcode, and `xcodegen`, `swiftlint`, and `swift-format`:
+Release builds are not published yet. Requires macOS 14 (Sonoma) or later, full Xcode, and `xcodegen`, `swiftlint`, and `swift-format`:
 
 ```sh
 brew install xcodegen swiftlint swift-format
@@ -58,6 +52,14 @@ make run
 ```
 
 See [Development](#development) for Xcode setup, signing, and tests.
+
+### Release build
+
+```sh
+make release
+```
+
+`make release` builds a Release `Surge.app`, wraps it in `build/Surge-<version>.dmg` and prints the SHA-256. Set `DEVELOPER_ID_APP` to sign with a Developer ID, and `NOTARY_PROFILE` to notarize and staple the DMG. Development builds stay unsigned until the MVP. The Homebrew Cask that installs a published DMG lives in `Casks/surge.rb`; replace its `sha256 :no_check` with the printed SHA-256 when tagging a release.
 
 ## Platform
 
@@ -69,7 +71,7 @@ Every surface reads from the same state and the same design system.
 
 | Surface | What it is |
 | --- | --- |
-| Menu bar item | A single compact template icon (`bolt.fill`), switching to `exclamationmark.triangle.fill` when any agent needs you. Never animates. |
+| Menu bar item | One compact template glyph: `exclamationmark.triangle.fill` when any agent needs you, otherwise `bolt.fill`. Its VoiceOver label speaks the running agents, how many need you, and today's spend. Never animates. |
 | Popover and panel | A 360pt dashboard with native macOS Light and Dark themes and three tabs: Agents, Usage and Spend. Drag it off the menu bar to detach it as a floating panel. |
 | Desktop widget | One widget, "Surge", in Small, Medium and Large, adapting to Light and Dark appearances. Small answers "is anything wrong?". Medium lists the four most urgent agents plus plans/balances. Large shows the full agent tree, a 7-day spend chart and plans/balances. |
 | Notifications | Opt-in only, apart from "waiting for you" and an empty balance. Routine state never notifies. |
@@ -80,7 +82,7 @@ Every surface reads from the same state and the same design system.
 - Token throughput: input, output and cache hit and miss
 - Context window usage per agent, shown on the Fuse meter with markers at 70% and 90%
 - Estimated spend per agent and workspace, calculated locally from a bundled pricing table
-- Prepaid balance per provider account (DeepSeek and OpenRouter), polled every 60 seconds
+- Prepaid balance per provider account (DeepSeek and OpenRouter), polled every 60 seconds, plus subscription plan windows (Claude, Codex, Antigravity) showing burn and headroom against a budget you set
 
 ### Agent states
 
@@ -90,10 +92,10 @@ Every agent is in exactly one state. Each state is carried by a symbol, a word a
 | --- | --- |
 | Working | Tokens flowing within the stall threshold (120s by default, configurable per model) |
 | Waiting for you | Blocked on a permission prompt or a question |
-| Stalled | No tokens for longer than the threshold and not waiting for you |
+| Possibly stalled | No tokens for longer than the threshold and not waiting for you |
 | Compacting | Context is being summarised |
 | Idle | Session open, nothing requested |
-| Done | Session ended normally, shown for 10 minutes |
+| Inactive | No new activity past the idle timeout, shown for 10 minutes |
 | No signal | The proxy is down or logs are unreadable |
 
 Sub-agents sit under their parent and never change the parent's state. Workspaces and agents that need attention always sort first.
@@ -115,7 +117,7 @@ Pipelines A, B, C -> SurgeStateStore (actor) -> menu bar and popover (live, in-p
 ```
 
 - Menu bar and popover are fully live. They observe the state store directly, with no polling.
-- The widget is a separate process with a system refresh budget. It only reads a small snapshot file the app writes to the shared App Group container. Snapshot writes are debounced to every 5 seconds and widget reloads to at most once a minute. Running timers such as "Stalled 3m 14s" tick on their own, and the widget says "Updated 2 min ago" when data is more than 5 minutes old.
+- The widget is a separate process with a system refresh budget. It only reads a small snapshot file the app writes to `~/Library/Application Support/Surge/snapshot.json`; once a signed build has the App Group entitlement the same file moves to the App Group container. Snapshot writes are debounced to every 5 seconds and widget reloads to at most once a minute. Running timers such as "Possibly stalled 3m 14s" tick on their own, and the widget says "Updated 2 min ago" when data is more than 5 minutes old.
 - Point a worker at the proxy by setting its base URL, for example `OPENAI_BASE_URL=http://127.0.0.1:8899/deepseek` or `http://127.0.0.1:8899/openrouter`. The proxy forwards the worker's own credentials untouched and only reads the usage figures from the response.
 
 ### Swift packages
@@ -127,7 +129,7 @@ Each package is a hard compile boundary with its own tests.
 | `SurgeCore` | Domain models, design tokens, pricing table, formatting, cross-package protocols, sample fixtures |
 | `SurgeIngestTailer` | Incremental parsing of harness JSONL transcripts, sub-agent folder detection |
 | `SurgeIngestProxy` | Local pass-through HTTP proxy, usage extraction, process-to-workspace linking |
-| `SurgeWallets` | Balance polling for DeepSeek and OpenRouter, retry and backoff |
+| `SurgeWallets` | Balance polling for DeepSeek and OpenRouter accounts and named keys, retry and backoff |
 | `SurgeUI` | All shared SwiftUI views: the Fuse, agent rows, tabs, charts, balances card |
 | `SurgeStateStore` | The actor that merges all pipelines, detects stalls, sorts and totals |
 | `SurgeMenuBarApp` | App target: menu bar, settings, shortcut, notifications, snapshot writer |
@@ -144,7 +146,7 @@ All product and engineering requirements live in [`docs/`](docs/). These files a
 | [`docs/surge-design-system.html`](docs/surge-design-system.html) | Visual and interaction reference |
 | [`docs/surge.pdf`](docs/surge.pdf) | Original architecture blueprint |
 
-Where documents disagree, the PRD wins. The TRD covers architecture where the PRD is silent, and the design file (v0.2) is the only visual and interaction reference. For example, the PRD allows a short text readout in the menu bar while the design file says one number, so the PRD applies.
+Where documents disagree, the PRD wins. The TRD covers architecture where the PRD is silent, and the design file (v0.2) is the only visual and interaction reference. The menu bar itself is one compact template glyph; its accessibility label describes the running agents, how many need you, and today's spend.
 
 ## Development
 
@@ -201,12 +203,12 @@ Run `make project` again. The bundle ID prefix is `SURGE_BUNDLE_ID_PREFIX` in `C
 
 ### Fonts
 
-The app and widget bundle the variable Geist Sans font (SIL Open Font License 1.1, from [vercel/geist-font](https://github.com/vercel/geist-font)) and Fira Code (SIL Open Font License 1.1, from [tonsky/FiraCode](https://github.com/tonsky/FiraCode)). Each licence text ships next to its font in `App/SurgeMenuBarApp/Fonts/` and `Widget/SurgeWidget/Fonts/`.
+The app and widget bundle the variable Geist Sans font (SIL Open Font License 1.1, from [vercel/geist-font](https://github.com/vercel/geist-font)) and Fira Code (SIL Open Font License 1.1, from [tonsky/FiraCode](https://github.com/tonsky/FiraCode)). Each licence text ships next to its font in `App/SurgeMenuBarApp/Fonts/` and `Widget/SurgeWidget/Fonts/`. The family names come from the `SurgeCore` design tokens, `SurgeTypography.sansFamilyName` and `SurgeTypography.monoFamilyName`.
 
 ### Tests and checks
 
 ```sh
-make test    # run the tests of every package
+make test    # run the tests of every package and the widget
 make lint    # SwiftLint and swift-format, zero warnings allowed
 make format  # apply swift-format
 ```

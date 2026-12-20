@@ -39,7 +39,7 @@ struct AgentRowPresentationTests {
         #expect(
             presentation.accessibilityLabel
                 == "DeepSeek Reasoner, sub-agent of Claude Sonnet, surge-widget, DeepSeek. "
-                + "Stalled 3m 14s. Context 41 percent."
+                + "Possibly stalled 3m 14s. Context 41 percent."
         )
     }
 
@@ -85,7 +85,7 @@ struct AgentRowPresentationTests {
         #expect(
             AgentRowPresentation.trailingText(
                 for: stalled.status, tokensPerSecond: nil, now: UITestFixtures.now, lastActivityAt: stalled.lastTokenAt
-            ) == "Stalled 3m 14s")
+            ) == "Possibly stalled 3m 14s")
         #expect(
             AgentRowPresentation.trailingText(
                 for: waiting.status, tokensPerSecond: nil, now: UITestFixtures.now, lastActivityAt: waiting.lastTokenAt
@@ -97,7 +97,7 @@ struct AgentRowPresentationTests {
         #expect(
             AgentRowPresentation.trailingText(
                 for: done.status, tokensPerSecond: nil, now: UITestFixtures.now, lastActivityAt: done.lastTokenAt
-            ) == "Done · 8s")
+            ) == "Inactive · 8s")
         #expect(
             AgentRowPresentation.trailingText(
                 for: compacting.status, tokensPerSecond: nil, now: UITestFixtures.now,

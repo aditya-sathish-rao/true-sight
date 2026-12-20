@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SurgeCore
 import Testing
@@ -50,22 +51,68 @@ struct WalletMultiKeyTests {
 
     private actor IndependentScheduler: WalletScheduler {
         private let date: Date
-        private let maxSleeps: Int
         private(set) var recordedDelays: [TimeInterval] = []
 
-        init(date: Date, maxSleeps: Int) {
+        init(date: Date) {
             self.date = date
-            self.maxSleeps = maxSleeps
         }
 
         func now() async -> Date { date }
 
         func sleep(for duration: TimeInterval) async throws {
             recordedDelays.append(duration)
-            if recordedDelays.count >= maxSleeps {
+            if duration >= 40 {
+                throw CancellationError()
+            }
+            if duration == 10, recordedDelays.filter({ $0 == 10 }).count >= 3 {
                 throw CancellationError()
             }
         }
+    }
+
+    private actor ParkedScheduler: WalletScheduler {
+        private let date: Date
+
+        init(date: Date) {
+            self.date = date
+        }
+
+        func now() async -> Date { date }
+
+        func sleep(for duration: TimeInterval) async throws {
+            try await Task.sleep(for: .seconds(3_600))
+        }
+    }
+
+    @Test("Updating named accounts makes the live poller add and remove them without relaunch")
+    func livePollerReconfiguresAccounts() async throws {
+        let transport = StubTransport(byURL: [
+            TestEndpoints.deepSeekString: [.response(statusCode: 200, body: WalletFixtures.deepSeekBalance)],
+            TestEndpoints.openRouterString: [.response(statusCode: 200, body: WalletFixtures.openRouterKey)],
+        ])
+        let scheduler = ParkedScheduler(date: Self.pollDate)
+        let controller = WalletPollerController(
+            configuration: WalletConfiguration(accounts: [TestAccounts.deepSeek], pollInterval: 10),
+            keys: StubKeys(),
+            transport: transport,
+            scheduler: scheduler
+        )
+        let stream = controller.updates()
+        var iterator = stream.makeAsyncIterator()
+
+        let first = await iterator.next()
+        #expect(first?.provider == Provider.deepseek.rawValue)
+
+        await controller.update(accounts: [TestAccounts.openRouter])
+        let second = await iterator.next()
+        #expect(second?.provider == Provider.openrouter.rawValue)
+
+        await controller.update(accounts: [])
+        await controller.update(accounts: [TestAccounts.deepSeek])
+        let third = await iterator.next()
+        #expect(third?.provider == Provider.deepseek.rawValue)
+
+        await controller.stop()
     }
 
     @Test("WalletAccount.from maps DeepSeek and OpenRouter keys and returns nil for others")
@@ -166,7 +213,7 @@ struct WalletMultiKeyTests {
             "Bearer sk-good": [.response(statusCode: 200, body: WalletFixtures.openRouterKey)],
         ])
         let keys = AccountKeys(byAccount: ["or-failing": "sk-bad", "or-healthy": "sk-good"])
-        let scheduler = IndependentScheduler(date: Self.pollDate, maxSleeps: 8)
+        let scheduler = IndependentScheduler(date: Self.pollDate)
         let poller = WalletPoller(
             configuration: WalletConfiguration(accounts: [failingAccount, healthyAccount], pollInterval: 10),
             keys: keys,
@@ -202,6 +249,13 @@ struct WalletMultiKeyTests {
         let second = KeychainWalletKeys.fingerprint(forKey: rawKey)
         let other = KeychainWalletKeys.fingerprint(forKey: "sk-or-v1-different-value-67890")
 
+        let expected = SHA256.hash(data: Data(rawKey.utf8)).prefix(8)
+            .map { String(format: "%02x", $0) }.joined()
+        let expectedOther = SHA256.hash(data: Data("sk-or-v1-different-value-67890".utf8)).prefix(8)
+            .map { String(format: "%02x", $0) }.joined()
+
+        #expect(first == expected)
+        #expect(other == expectedOther)
         #expect(first == second)
         #expect(first.count == 16)
         #expect(first != other)

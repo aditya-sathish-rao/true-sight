@@ -17,10 +17,10 @@ public actor TranscriptTailer: SessionTailing {
         (try? PricingTable.bundled()) ?? PricingTable(models: [:])
 
     private let adapters: [any TranscriptSourceAdapter]
-    private let infoByKind: [TranscriptSourceKind: TranscriptSourceInfo]
     let pricing: PricingTable
     private let clock: @Sendable () -> Date
     let sink = TailerEventSink()
+    let infoByKind: [TranscriptSourceKind: TranscriptSourceInfo]
     private var initialOffsets: [String: UInt64]
     var files: [String: FileState] = [:]
     private var watchers: [String: TranscriptFileWatcher] = [:]
@@ -158,13 +158,16 @@ public actor TranscriptTailer: SessionTailing {
         var harnessVersion: String?
         // Sessions resumed from EOF or a checkpoint skip line 1, where pi and Codex record `cwd`.
         // Seed metadata from the first line without emitting any turn.
-        if offset > 0, let headerLine = Self.firstLine(of: file.url) {
-            let entry = reader.ingest(line: headerLine, at: now)
-            projectPath = entry.projectPath
-            if let entryProvider = entry.provider {
-                provider = entryProvider
+        if offset > 0 {
+            reader.prepareForResume(from: file.url, offset: offset)
+            if let headerLine = Self.firstLine(of: file.url) {
+                let entry = reader.ingest(line: headerLine, at: now)
+                projectPath = entry.projectPath
+                if let entryProvider = entry.provider {
+                    provider = entryProvider
+                }
+                harnessVersion = entry.harnessVersion
             }
-            harnessVersion = entry.harnessVersion
         }
         return FileState(
             sourceKind: adapter.info.kind,
@@ -184,16 +187,27 @@ public actor TranscriptTailer: SessionTailing {
             ended: false,
             lastActivity: min(file.modificationDate, now),
             cost: SessionCostAccumulator(),
-            seenEventIDs: []
+            seenEventIDs: [],
+            countsFromStart: offset == 0,
+            appearanceDirty: false,
+            replaying: offset == 0
         )
     }
 
     private static func firstLine(of url: URL) -> Data? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        guard let chunk = try? handle.read(upToCount: 65_536), !chunk.isEmpty else { return nil }
-        guard let newline = chunk.firstIndex(of: 0x0A) else { return chunk }
-        return Data(chunk[chunk.startIndex..<newline])
+        var line = Data()
+        while true {
+            guard let chunk = try? handle.read(upToCount: 65_536), !chunk.isEmpty else {
+                return line.isEmpty ? nil : line
+            }
+            if let newline = chunk.firstIndex(of: 0x0A) {
+                line.append(chunk[chunk.startIndex..<newline])
+                return line
+            }
+            line.append(chunk)
+        }
     }
 
     /// A recently written transcript is read from the start so its first turn is visible at
@@ -205,61 +219,9 @@ public actor TranscriptTailer: SessionTailing {
         let age = now.timeIntervalSince(file.modificationDate)
         return age < TailerDefaults.sessionEndedIdleSeconds ? 0 : file.size
     }
+}
 
-    /// Parses complete lines and keeps the unterminated remainder for the next write.
-    private func drain(_ state: inout FileState, now: Date) {
-        while let newline = state.pending.firstIndex(of: 0x0A) {
-            let length = state.pending.distance(from: state.pending.startIndex, to: newline)
-            let line = Data(state.pending.prefix(length))
-            state.pending.removeFirst(length + 1)
-            process(line, state: &state, now: now)
-        }
-    }
-
-    private func process(_ line: Data, state: inout FileState, now: Date) {
-        guard !line.isEmpty else { return }
-        let entry = state.reader.ingest(line: line, at: now)
-        if let projectPath = entry.projectPath {
-            state.projectPath = projectPath
-        }
-        if let provider = entry.provider {
-            state.provider = provider
-        }
-        if let version = entry.harnessVersion, state.harnessVersion == nil {
-            state.harnessVersion = version
-        }
-        if let contextWindow = entry.modelContextWindow {
-            state.modelContextWindow = contextWindow
-        }
-        if let uuid = entry.messageUUID {
-            messageOwners[uuid] = state.sessionID
-        }
-        if let parentUUID = entry.parentUUID {
-            unresolvedParentUUIDs[state.sessionID] = parentUUID
-        }
-        guard let turn = entry.turn else { return }
-        // A repeated record id is the same write seen twice: branched, resumed or sub-agent work
-        // can repeat one. Its tokens and its cost are already counted.
-        if let eventID = turn.eventID, !state.seenEventIDs.insert(eventID).inserted {
-            return
-        }
-
-        let occurredAt = turn.occurredAt ?? now
-        state.lastModelName = turn.model
-        // A session that went quiet and then wrote again is a new appearance for the state store.
-        if !state.appeared || state.ended {
-            state.appeared = true
-            state.ended = false
-            publishAppearance(of: state, modelName: turn.model, at: occurredAt)
-        }
-        publishTurn(
-            turn,
-            provider: entry.provider ?? (state.provider.isEmpty ? nil : state.provider),
-            state: &state,
-            occurredAt: occurredAt
-        )
-    }
-
+extension TranscriptTailer {
     private func endIdleSessions(now: Date) {
         for path in files.keys.sorted() {
             guard
@@ -307,52 +269,20 @@ public actor TranscriptTailer: SessionTailing {
 }
 
 extension TranscriptTailer {
-    private func publishTurn(
-        _ turn: SourceTurn,
-        provider: String?,
-        state: inout FileState,
-        occurredAt: Date
-    ) {
-        state.cost.add(turn.cost)
-        state.cost.recordHarnessTotal(turn.harnessCumulativeCostUSD)
-        sink.publish(
-            .turnAppended(
-                TurnAppended(
-                    sessionID: state.sessionID,
-                    modelName: turn.model,
-                    inputTokens: turn.inputTokens,
-                    outputTokens: turn.outputTokens,
-                    cacheHitTokens: turn.cacheHitTokens,
-                    currentContextTokens: turn.currentContextTokens,
-                    occurredAt: occurredAt,
-                    eventID: turn.eventID,
-                    harnessReportedCostUSD: turn.harnessCumulativeCostUSD,
-                    turnProviderReportedUSD: turn.cost.providerReportedUSD,
-                    turnHarnessReportedUSD: turn.cost.harnessReportedUSD,
-                    provider: provider
-                )
-            )
-        )
-    }
-
     /// Reads the bytes that arrived since the last look, holding an unterminated line for the next
     /// write instead of parsing half of it.
     func read(_ file: SourceFile, from adapter: any TranscriptSourceAdapter, now: Date) {
         var state = files[file.path] ?? makeState(for: file, from: adapter, now: now)
         if let previous = state.fileNumber, let current = file.fileNumber, previous != current {
             // The file was replaced, so the saved offset points into a different file.
-            state.offset = 0
-            state.pending = Data()
-            state.reader = adapter.makeReader()
+            rewind(&state, with: adapter)
         }
         if let current = file.fileNumber {
             state.fileNumber = current
         }
         if file.size < state.offset {
             // The file was truncated; read it again from the start.
-            state.offset = 0
-            state.pending = Data()
-            state.reader = adapter.makeReader()
+            rewind(&state, with: adapter)
         }
         if file.size > state.offset, let data = read(from: file.url, offset: state.offset) {
             state.offset += UInt64(data.count)
@@ -363,34 +293,13 @@ extension TranscriptTailer {
         files[file.path] = state
     }
 
-    /// Offsets to hand to a new tailer so it resumes from the same bytes.
-    public func checkpoints() -> [TailerCheckpoint] {
-        files.keys.sorted().compactMap { path in
-            guard let state = files[path] else { return nil }
-            let pendingBytes = UInt64(state.pending.count)
-            // Resume at the start of an unterminated line so the line is read whole again.
-            let offset = state.offset >= pendingBytes ? state.offset - pendingBytes : 0
-            return TailerCheckpoint(path: path, offset: offset)
+    private func rewind(_ state: inout FileState, with adapter: any TranscriptSourceAdapter) {
+        state.offset = 0
+        state.pending = Data()
+        state.reader = adapter.makeReader()
+        state.countsFromStart = true
+        if state.appeared {
+            state.appearanceDirty = true
         }
-    }
-
-    /// The session that spawned this sub-agent, or nil for a top-level session.
-    ///
-    /// Nil is also the answer when the session's source cannot supply a parent link, which
-    /// `capabilities(forSession:)` reports. Nothing is inferred from a process or a workspace.
-    public func parentSessionID(forSession sessionID: String) -> String? {
-        state(forSession: sessionID)?.parentSessionID
-    }
-
-    /// What the session's source can supply, or nil when the session is not being tailed.
-    public func capabilities(forSession sessionID: String) -> SourceCapabilities? {
-        guard let state = state(forSession: sessionID) else { return nil }
-        return infoByKind[state.sourceKind]?.capabilities
-    }
-
-    /// The cost recorded for a session, kept split by provenance. Nil when the session is not tailed.
-    public func cost(forSession sessionID: String) -> SessionCost? {
-        guard let state = state(forSession: sessionID) else { return nil }
-        return state.cost.summary(sessionID: state.sessionID, provider: state.provider)
     }
 }

@@ -44,7 +44,7 @@ struct WidgetReloadPolicy: Equatable {
     mutating func note(workspaces: [WorkspaceSession], balances: [AccountBalance]) {
         let currentStatuses = Self.statuses(in: workspaces)
         let currentPolls = Dictionary(
-            balances.map { ($0.provider, $0.lastPolledAt) },
+            balances.map { ($0.id, $0.lastPolledAt) },
             uniquingKeysWith: { _, latest in latest }
         )
         if !hasObserved {

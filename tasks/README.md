@@ -32,8 +32,4 @@ One file per work stream, taken from the TRD build plan (section 15). Hand one f
 
 ## Decisions already made
 
-- The PRD v1.0 wins on every conflict with the design file or the TRD. The design file in `docs/` is v0.2 and is the only design reference. It matches the PRD on scope: read-only, no budget, no overall balance, one widget in three sizes, dark cards in both appearances, provider hues lime, green, magenta and violet.
-- Menu bar readout: use the short text readout from the PRD (for example "1 Orch, 2 Workers, $1.42"). The design file says one number only. The PRD applies.
-- No Nudge Agent button or any action on an agent anywhere.
-- Development is local until the MVP. No Apple ID and no signing. The widget already shows in the gallery with the default "Sign to Run Locally" setting. App Group and Developer ID work wait until signing exists.
-- Typeface: Beausite Classic is unlicensed, so use Inter Tight as the PRD allows. Fonts and colours come from `SurgeCore` tokens so the swap later is one change.
+The decisions already made by the user are listed once in the "Project state and decisions" section of [`AGENTS.md`](../AGENTS.md). That list is the owner; where an older task file below disagrees with it, `AGENTS.md` wins.

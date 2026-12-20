@@ -16,6 +16,7 @@ public struct DailySpendLedger: Equatable {
     private struct AgentCost: Equatable {
         var costUSD: Double
         var lastSeenAt: Date
+        var isPartialBaseline: Bool = false
     }
 
     /// One balance-derived account's part of a day.
@@ -49,10 +50,12 @@ public struct DailySpendLedger: Equatable {
 
     private var days: [Date: DayRecord]
     private var agentCosts: [String: AgentCost]
+    private var activeAgents: Set<String>
+    private var seenAgents: Set<String>
     /// The last amount each account reported, so a drop is measured from the balance this ledger
     /// last saw rather than from nothing.
     private var lastBalanceUSD: [String: Double]
-    private let balanceDerivedAccounts: [String: BillingAccount]
+    private var balanceDerivedAccounts: [String: BillingAccount]
     private let calendar: Calendar
 
     /// - Parameters:
@@ -91,16 +94,32 @@ public struct DailySpendLedger: Equatable {
             }
             for workspace in seed.workspaces {
                 for agent in [workspace.orchestrator] + workspace.workers {
-                    agentCosts[agent.id] = AgentCost(costUSD: agent.estimatedCostUSD, lastSeenAt: seed.generatedAt)
+                    agentCosts[agent.id] = AgentCost(
+                        costUSD: agent.estimatedCostUSD,
+                        lastSeenAt: seed.generatedAt,
+                        isPartialBaseline: agent.countsFromStart == false
+                    )
                 }
             }
             for balance in seed.balances {
-                lastBalanceUSD[balance.provider] = balance.amountUSD
+                if let amount = balance.amountUSD {
+                    lastBalanceUSD[balance.id] = amount
+                }
             }
         }
         self.days = days
         self.agentCosts = agentCosts
+        self.activeAgents = []
+        self.seenAgents = []
         self.lastBalanceUSD = lastBalanceUSD
+    }
+
+    /// Replaces the account table when Settings adds or removes an account.
+    public mutating func updateAccounts(_ accounts: [BillingAccount]) {
+        balanceDerivedAccounts = Dictionary(
+            accounts.filter { $0.authority == .balanceDerived }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 
     /// Books what the live rows have added since the last call, then measures any balance movement.
@@ -110,16 +129,35 @@ public struct DailySpendLedger: Equatable {
         at now: Date
     ) {
         let day = calendar.startOfDay(for: now)
+        var present: Set<String> = []
         for workspace in workspaces {
             for agent in [workspace.orchestrator] + workspace.workers {
-                let previous = agentCosts[agent.id]?.costUSD ?? 0
-                let increase = max(agent.estimatedCostUSD - previous, 0)
+                guard !agent.isReplaying else { continue }
+                present.insert(agent.id)
+                let previous = agentCosts[agent.id]
+                let currentCost = max(agent.estimatedCostUSD, 0)
+                let wasActive = activeAgents.contains(agent.id)
+                let returnedAfterAbsence = seenAgents.contains(agent.id) && !wasActive
+                let plan = LedgerBaselinePlan(
+                    previousIsPartialBaseline: previous?.isPartialBaseline,
+                    countsFromStart: agent.countsFromStart,
+                    wasActive: wasActive,
+                    returnedAfterAbsence: returnedAfterAbsence,
+                    decreased: previous.map { currentCost < $0.costUSD } ?? false
+                )
+                let increase = plan.increase(previous: previous?.costUSD, current: currentCost)
                 if increase > 0 {
                     book(increase, for: agent, on: day)
                 }
-                agentCosts[agent.id] = AgentCost(costUSD: agent.estimatedCostUSD, lastSeenAt: now)
+                agentCosts[agent.id] = AgentCost(
+                    costUSD: plan.baseline(previous: previous?.costUSD, current: currentCost),
+                    lastSeenAt: now,
+                    isPartialBaseline: plan.baselineIsPartial
+                )
             }
         }
+        activeAgents = present
+        seenAgents.formUnion(present)
         observe(balances, on: day)
         prune(before: calendar.date(byAdding: .day, value: -Self.retentionDays, to: day))
     }
@@ -175,9 +213,9 @@ public struct DailySpendLedger: Equatable {
     private mutating func observe(_ balances: [AccountBalance], on day: Date) {
         for balance in balances {
             guard balance.quotaWindow == nil, let amount = balance.amountUSD else { continue }
-            let previous = lastBalanceUSD[balance.provider]
-            lastBalanceUSD[balance.provider] = amount
-            guard let account = balanceDerivedAccounts[balance.provider],
+            let previous = lastBalanceUSD[balance.id]
+            lastBalanceUSD[balance.id] = amount
+            guard let account = balanceDerivedAccounts[balance.id],
                 let movement = SpendAttribution.movement(
                     provider: account.family,
                     previousUSD: previous,

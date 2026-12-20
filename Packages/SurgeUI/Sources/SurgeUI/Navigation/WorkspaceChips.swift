@@ -54,7 +54,19 @@ public struct WorkspaceChip: Identifiable, Sendable, Equatable {
     }
 }
 
-/// The filter row above the agent tree. Selecting "All" clears the others, since one chip is selected.
+/// The chip the minimal filter control shows for a selection: the matching chip, or "All" when
+/// the selected workspace is gone, so the control never names a workspace that is not listed.
+extension Array where Element == WorkspaceChip {
+    func current(for selection: WorkspaceFilter) -> WorkspaceChip {
+        first { $0.filter == selection }
+            ?? first { $0.filter == .all }
+            ?? WorkspaceChip(filter: .all, title: "All", agentCount: 0)
+    }
+}
+
+/// The filter above the agent tree: one chip naming the current filter, with a funnel icon that
+/// opens the workspace list. One chip keeps the row to a single line however many workspaces
+/// there are; the menu carries the rest.
 public struct WorkspaceChips: View {
     private let chips: [WorkspaceChip]
     @Binding private var selection: WorkspaceFilter
@@ -69,50 +81,63 @@ public struct WorkspaceChips: View {
         _selection = selection
     }
 
-    public var body: some View {
-        WrapHStackLayout(spacing: SurgeSpacing.space1, lineSpacing: SurgeSpacing.space1) {
-            ForEach(chips) { chip in
-                chipButton(chip)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Workspace filter")
-    }
+    @State private var showFilter = false
 
-    private func chipButton(_ chip: WorkspaceChip) -> some View {
-        let isSelected = chip.filter == selection
-        return Button {
-            selection = chip.filter
+    public var body: some View {
+        let current = chips.current(for: selection)
+        Button {
+            showFilter = true
         } label: {
             HStack(spacing: SurgeSpacing.space1) {
-                Text(chip.title)
-                    .foregroundStyle(
-                        isSelected
-                            ? SurgeColors.card(for: colorScheme)
-                            : SurgeInk.secondary(for: colorScheme, contrast: contrastLevel)
-                    )
-                Text("\(chip.agentCount)")
+                Text(current.title)
+                Text("\(current.agentCount)")
                     .monospacedDigit()
-                    .foregroundStyle(
-                        isSelected
-                            ? SurgeColors.card(for: colorScheme)
-                            : SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel)
-                    )
+                Image(systemName: "line.3.horizontal.decrease")
+                    .accessibilityHidden(true)
             }
             .font(SurgeUIFont.chipLabel)
+            .foregroundStyle(SurgeColors.card(for: colorScheme))
             .lineLimit(1)
             .padding(.horizontal, SurgeUIStyle.chipHorizontalPadding)
             .frame(height: SurgeSize.chipHeight)
-            .background(
-                isSelected
-                    ? SurgeInk.primary(for: colorScheme)
-                    : SurgeInk.primary(for: colorScheme).opacity(SurgeUIStyle.controlFillOpacity),
-                in: Capsule()
-            )
+            .background(SurgeInk.primary(for: colorScheme), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(chip.accessibilityLabel)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityLabel("Workspace filter, \(current.accessibilityLabel)")
+        .accessibilityHint("Choose a workspace")
+        .popover(isPresented: $showFilter) {
+            VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
+                ForEach(chips) { chip in
+                    Button {
+                        selection = chip.filter
+                        showFilter = false
+                    } label: {
+                        HStack(spacing: SurgeSpacing.space1) {
+                            if chip.filter == selection {
+                                Image(systemName: "checkmark")
+                                    .accessibilityHidden(true)
+                            } else {
+                                Color.clear
+                                    .frame(width: 13, height: 13)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(chip.titleWithCount)
+                                .font(SurgeUIFont.chipLabel)
+                                .foregroundStyle(SurgeInk.primary(for: colorScheme))
+                        }
+                        .padding(.horizontal, SurgeSpacing.space1)
+                        .padding(.vertical, SurgeSpacing.space1)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(chip.accessibilityLabel)
+                    .accessibilityAddTraits(chip.filter == selection ? [.isSelected] : [])
+                }
+            }
+            .padding(SurgeSpacing.space1)
+            .frame(minWidth: 180, alignment: .leading)
+        }
     }
+
 }

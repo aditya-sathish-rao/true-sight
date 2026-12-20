@@ -56,19 +56,19 @@ public enum BrandKind: String, Sendable, Equatable, CaseIterable {
     func color(for scheme: ColorScheme) -> Color {
         switch self {
         case .claude:
-            SurgeColors.caution
+            SurgeColors.caution(for: scheme)
         case .deepseek:
-            SurgeColors.cobalt
+            SurgeColors.cobalt(for: scheme)
         case .meta:
-            SurgeColors.cobalt
+            SurgeColors.cobalt(for: scheme)
         case .gemini:
-            SurgeColors.cobalt
+            SurgeColors.cobalt(for: scheme)
         case .openai:
-            SurgeColors.emerald
+            SurgeColors.emerald(for: scheme)
         case .openrouter:
-            SurgeColors.magenta
+            SurgeColors.magenta(for: scheme)
         case .antigravity:
-            SurgeColors.violet
+            SurgeColors.violet(for: scheme)
         case .other:
             SurgeInk.secondary(for: scheme)
         }

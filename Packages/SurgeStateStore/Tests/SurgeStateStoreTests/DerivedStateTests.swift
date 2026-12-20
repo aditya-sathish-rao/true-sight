@@ -70,6 +70,57 @@ struct DerivedStateTests {
         #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
     }
 
+    @Test func ordinaryTurnEndDropsTheAgentToIdleWithoutAttentionAndClearsOnNextTurn() async {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let harness = StoreFixture.pipelines(clock: clock)
+        await harness.store.apply(.sessionAppeared(StoreFixture.session(at: 0)))
+
+        await harness.store.apply(
+            .turnAppended(StoreFixture.turn(output: 50, at: 10, awaitsUser: true))
+        )
+        var tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .idle(since: StoreFixture.date(10)))
+        #expect(tree.attentionCount == 0)
+
+        clock.advance(1_000)
+        await harness.store.refresh()
+        tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .idle(since: StoreFixture.date(10)))
+        #expect(tree.attentionCount == 0)
+
+        await harness.store.apply(
+            .turnAppended(StoreFixture.turn(output: 20, at: 1_010, awaitsUser: false))
+        )
+        tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .working)
+    }
+
+    @Test func waitingForYouSurvivesIdleAndDoneTimeoutsUntilANewTurn() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let harness = StoreFixture.pipelines(clock: clock)
+        await harness.store.apply(.sessionAppeared(StoreFixture.session(at: 0)))
+        await harness.store.record(.waitingForYou, for: "session-a", at: StoreFixture.date(10))
+
+        clock.advance(700)
+        await harness.store.refresh()
+        var tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
+
+        await harness.store.apply(
+            .sessionEnded(sessionID: "session-a", occurredAt: StoreFixture.date(700))
+        )
+        clock.advance(1_300)
+        await harness.store.refresh()
+        tree = await harness.store.tree
+        let workspace = try #require(tree.workspaces.first)
+        #expect(workspace.orchestrator.status == .waitingForYou)
+        #expect(tree.attentionCount == 1)
+
+        await harness.store.apply(.turnAppended(StoreFixture.turn(output: 10, at: 1_900)))
+        tree = await harness.store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .working)
+    }
+
     // MARK: - Done window
 
     @Test func aDoneAgentStaysForTenMinutesThenExpires() async {
@@ -230,35 +281,4 @@ struct DerivedStateTests {
         #expect(tree.balanceLevel(forProvider: "unknown") == nil)
     }
 
-    @Test func customBalanceThresholdsAreUsed() async {
-        let clock = TestClock(StoreFixture.referenceDate)
-        let harness = StoreFixture.pipelines(
-            clock: clock,
-            thresholds: BalanceThresholds(lowUSD: 10, emptyUSD: 1)
-        )
-
-        await harness.store.apply(.loaded(StoreFixture.balance("deepseek", amount: 9.99)))
-        await harness.store.apply(.loaded(StoreFixture.balance("openrouter", amount: 0.99)))
-
-        let tree = await harness.store.tree
-        #expect(tree.balanceLevel(forProvider: "deepseek") == .low)
-        #expect(tree.balanceLevel(forProvider: "openrouter") == .empty)
-    }
-
-    @Test func anUnavailableBalanceKeepsItsRowWithoutAnAmount() async {
-        let clock = TestClock(StoreFixture.referenceDate)
-        let harness = StoreFixture.pipelines(clock: clock)
-
-        await harness.store.apply(.loaded(StoreFixture.balance("deepseek", amount: 12.40)))
-        await harness.store.apply(
-            .unavailable(provider: "deepseek", lastPolledAt: StoreFixture.date(60))
-        )
-
-        let tree = await harness.store.tree
-        let balance = tree.balances.first
-        #expect(balance?.provider == "deepseek")
-        #expect(balance?.amountUSD == nil)
-        #expect(balance?.lastPolledAt == StoreFixture.date(60))
-        #expect(tree.balanceLevel(forProvider: "deepseek") == nil)
-    }
 }

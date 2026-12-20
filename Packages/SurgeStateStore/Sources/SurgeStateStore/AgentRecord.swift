@@ -46,6 +46,12 @@ struct AgentRecord: Equatable {
     /// Record ids already counted, kept on the tree root so a repeated id from any branch or
     /// sub-agent cannot add the same tokens twice.
     var seenEventIDs: Set<String> = []
+    /// True when the tailer saw the transcript from its start, false when it resumed mid-session.
+    var countsFromStart = true
+    /// True while the tailer is replaying turns that already existed when the session appeared.
+    var isReplaying = false
+    /// The proxy key fingerprint this worker used, when one identified its request.
+    var keyFingerprint: String?
 
     var billingAccount: BillingAccount? { attribution?.account }
 
@@ -86,8 +92,11 @@ struct AgentRecord: Equatable {
         maxContextWindow: Int?
     ) {
         if occurredAt >= lastTokenAt {
+            let modelChanged = modelName.map { $0 != self.modelName } ?? false
             if let contextTokens { currentContextTokens = contextTokens }
-            if let maxContextWindow, maxContextWindow > 0 { self.maxContextWindow = maxContextWindow }
+            if let maxContextWindow, maxContextWindow > 0 || modelChanged {
+                self.maxContextWindow = max(maxContextWindow, 0)
+            }
             if let modelName { self.modelName = modelName }
             if let provider { self.provider = provider }
             lastTokenAt = occurredAt
@@ -114,7 +123,9 @@ struct AgentRecord: Equatable {
             costSource: costSource,
             lastTokenAt: lastTokenAt,
             harness: harness,
-            billingAccount: billingAccount
+            billingAccount: billingAccount,
+            countsFromStart: countsFromStart,
+            isReplaying: isReplaying
         )
     }
 

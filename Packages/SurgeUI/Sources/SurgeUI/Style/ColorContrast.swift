@@ -129,27 +129,43 @@ public enum SurgeContrastPairs {
             ("light secondary text, increased contrast", SurgeInk.secondary(for: .light, contrast: .increased)),
             ("light tertiary text", SurgeInk.tertiary(for: .light, contrast: .standard)),
             ("light tertiary text, increased contrast", SurgeInk.tertiary(for: .light, contrast: .increased)),
+            ("light caution status text", SurgeColors.caution(for: .light)),
+            ("light alert status text", SurgeColors.alert(for: .light)),
         ]
         return onBothSurfaces(inks, scheme: .light, kind: .text)
     }
 
     static var graphicPairs: [SurgeContrastPair] {
-        let hues: [(String, Color)] = [
-            ("lime provider dot", SurgeColors.lime),
-            ("green provider dot", SurgeColors.green),
-            ("magenta provider dot", SurgeColors.magenta),
-            ("violet provider dot", SurgeColors.violet),
-            ("caution status graphic", SurgeColors.caution),
-            ("alert status graphic", SurgeColors.alert),
+        let darkHues: [(String, Color)] = [
+            ("lime provider dot", SurgeColors.lime(for: .dark)),
+            ("green provider dot", SurgeColors.green(for: .dark)),
+            ("emerald provider dot", SurgeColors.emerald(for: .dark)),
+            ("cobalt provider dot", SurgeColors.cobalt(for: .dark)),
+            ("magenta provider dot", SurgeColors.magenta(for: .dark)),
+            ("violet provider dot", SurgeColors.violet(for: .dark)),
+            ("caution status graphic", SurgeColors.caution(for: .dark)),
+            ("alert status graphic", SurgeColors.alert(for: .dark)),
         ]
-        return onBothSurfaces(hues, kind: .graphic) + [
-            SurgeContrastPair(
-                name: "increased contrast hairline on card",
-                foreground: SurgeColors.hairlineIncreasedContrast,
-                background: SurgeColors.card,
-                kind: .graphic
-            )
+        let lightHues: [(String, Color)] = [
+            ("light lime provider dot", SurgeColors.lime(for: .light)),
+            ("light green provider dot", SurgeColors.green(for: .light)),
+            ("light emerald provider dot", SurgeColors.emerald(for: .light)),
+            ("light cobalt provider dot", SurgeColors.cobalt(for: .light)),
+            ("light magenta provider dot", SurgeColors.magenta(for: .light)),
+            ("light violet provider dot", SurgeColors.violet(for: .light)),
+            ("light caution status graphic", SurgeColors.caution(for: .light)),
+            ("light alert status graphic", SurgeColors.alert(for: .light)),
         ]
+        return onBothSurfaces(darkHues, scheme: .dark, kind: .graphic)
+            + onBothSurfaces(lightHues, scheme: .light, kind: .graphic)
+            + [
+                SurgeContrastPair(
+                    name: "increased contrast hairline on card",
+                    foreground: SurgeColors.hairlineIncreasedContrast,
+                    background: SurgeColors.card,
+                    kind: .graphic
+                )
+            ]
     }
 
     private static func onBothSurfaces(

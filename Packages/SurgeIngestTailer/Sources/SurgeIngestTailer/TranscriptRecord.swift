@@ -12,7 +12,7 @@ struct TranscriptRecord: Decodable {
     let type: String?
     let cwd: String?
     let timestamp: String?
-    let message: Message?
+    let message: TranscriptMessage?
     /// The id of this record, used to de-duplicate repeated writes.
     let uuid: String?
     /// The record this one follows. A sidechain turn points at the turn that spawned it.
@@ -40,11 +40,6 @@ struct TranscriptRecord: Decodable {
         case hasUnknownModelCost
     }
 
-    struct Message: Decodable {
-        let model: String?
-        let usage: TranscriptUsage?
-    }
-
     /// The metadata and numbers one line contributes, if any.
     struct ParsedEntry {
         let projectPath: String?
@@ -60,6 +55,7 @@ struct TranscriptRecord: Decodable {
         let cacheReadTokens: Int
         let cacheCreationTokens: Int
         let occurredAt: Date?
+        let awaitsUser: Bool
     }
 
     func parse() -> ParsedEntry {
@@ -88,7 +84,8 @@ struct TranscriptRecord: Decodable {
                 outputTokens: usage.outputTokens ?? 0,
                 cacheReadTokens: usage.cacheReadInputTokens ?? 0,
                 cacheCreationTokens: usage.cacheCreationInputTokens ?? 0,
-                occurredAt: timestamp.flatMap(TranscriptTimestamp.parse)
+                occurredAt: timestamp.flatMap(TranscriptTimestamp.parse),
+                awaitsUser: message.stopReason == "end_turn" && isSidechain != true
             ),
             harnessCostUSD: nil
         )
@@ -97,6 +94,19 @@ struct TranscriptRecord: Decodable {
     private var workingDirectory: String? {
         guard let cwd, !cwd.isEmpty else { return nil }
         return cwd
+    }
+}
+
+/// The assistant message metadata of one transcript line.
+struct TranscriptMessage: Decodable {
+    let model: String?
+    let usage: TranscriptUsage?
+    let stopReason: String?
+
+    enum CodingKeys: String, CodingKey {
+        case model
+        case usage
+        case stopReason = "stop_reason"
     }
 }
 

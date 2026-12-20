@@ -56,7 +56,7 @@ struct FusePresentationTests {
         #expect(presentation.state == .tripped)
         #expect(presentation.isTripped)
         #expect(presentation.fillRatio == 0.75)
-        #expect(presentation.label == "Stalled 3m 14s")
+        #expect(presentation.label == "Possibly stalled 3m 14s")
         #expect(presentation.contextLabel == "75% · High")
         #expect(presentation.contextClause == "Context 75 percent, high")
     }
@@ -129,5 +129,34 @@ struct FusePresentationTests {
 
         #expect(presentation.fillRatio == 1)
         #expect(presentation.label == "100% · Near limit")
+    }
+
+    @Test func theHatchIsOnlyDrawnForAStall() {
+        let cases: [(AgentStatus, Bool)] = [
+            (.working, false),
+            (.waitingForYou, false),
+            (.stalled(since: UITestFixtures.now.addingTimeInterval(-194)), true),
+            (.compacting, false),
+            (.idle(since: UITestFixtures.now.addingTimeInterval(-240)), false),
+            (.done, false),
+            (.noSignal, false),
+        ]
+
+        for (status, tripsTheFuse) in cases {
+            let presentation = FusePresentation(
+                agent: UITestFixtures.agent(status: status, contextTokens: 150_000),
+                now: UITestFixtures.now
+            )
+
+            #expect(presentation.isTripped == tripsTheFuse, "\(status)")
+        }
+    }
+
+    @Test func recoveryClearsLeftToRight() {
+        #expect(FusePresentation.hatchClear(reduceMotion: false) == .leftToRight)
+    }
+
+    @Test func reduceMotionMakesTheClearACrossFade() {
+        #expect(FusePresentation.hatchClear(reduceMotion: true) == .crossFade)
     }
 }

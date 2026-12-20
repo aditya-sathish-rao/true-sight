@@ -14,7 +14,7 @@ the placeholder instead of failing.
 ## Layout rules that are not obvious
 
 - Everything in the widget is at least 11 pt. Readouts use the Light readout tokens.
-- Cards stay dark in both appearances, so the background is the card token inside
+- Cards adapt to Light and Dark appearances through `SurgeColors.card(for:)`, drawn inside
   `ContainerRelativeShape`.
 - A stalled or idle row uses `Text(date, style: .timer)`, so the system keeps the elapsed label
   ticking between timeline reloads instead of the widget asking for one.
@@ -30,8 +30,8 @@ logic in `SurgeWidget/Logic/` is tested through the package next to it:
 swift test --package-path Widget --scratch-path build/widget-tests
 ```
 
-Keep the scratch path under `build/`. It is gitignored and outside the paths `make lint` walks;
-the default `Widget/.build` would be picked up by that scan.
+Keep the scratch path under `build/`, the repository's one build directory: it is gitignored and
+excluded from `make lint`, so test scratch output never lands in the tree or the lint scan.
 
 ## Seeing it
 

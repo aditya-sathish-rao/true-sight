@@ -148,6 +148,50 @@ struct HarnessIdentityTests {
         #expect(cost.provenance == .mixed)
     }
 
+    @Test func claudeResumeSeedsTheCostStateBeforeTheOffset() async throws {
+        let fixture = try TailerFixture()
+        defer { fixture.remove() }
+        let url = fixture.sessionURL(session: "session-1")
+        let opening =
+            try TranscriptFixtures.turn(
+                TurnFixture(model: "claude-sonnet-5-5", input: 1_000, output: 200, uuid: "turn-1")
+            ) + "\n" + TranscriptFixtures.costState(session: "session-1", totalCostUSD: 0.0524) + "\n"
+        try fixture.append(opening, to: url)
+
+        let first = TranscriptTailer(sources: [.claudeCode(root: fixture.root)], clock: { fixture.clock.now() })
+        let firstRecorder = EventRecorder(first.events())
+        await first.refresh()
+        _ = await firstRecorder.wait(forCount: 2)
+        let checkpoints = await first.checkpoints()
+        await first.shutdown()
+
+        try fixture.append(
+            try TranscriptFixtures.turn(
+                TurnFixture(
+                    model: "claude-sonnet-5-5",
+                    input: 10,
+                    output: 5,
+                    timestamp: "2026-11-18T10:00:05.000Z",
+                    uuid: "turn-2"
+                )
+            ) + "\n",
+            to: url
+        )
+
+        let second = TranscriptTailer(
+            sources: [.claudeCode(root: fixture.root)],
+            checkpoints: checkpoints,
+            clock: { fixture.clock.now() }
+        )
+        let secondRecorder = EventRecorder(second.events())
+        defer { Task { await second.shutdown() } }
+        await second.refresh()
+        let resumed = await secondRecorder.wait(forCount: 2)
+        let recorded = turns(in: resumed)
+        #expect(recorded.count == 1)
+        #expect(abs((recorded.first?.harnessReportedCostUSD ?? 0) - 0.0524) < 0.000_001)
+    }
+
     @Test func aHarnessTotalItCouldNotPriceIsNotReported() async throws {
         let fixture = try TailerFixture()
         defer { fixture.remove() }

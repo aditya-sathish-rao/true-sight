@@ -20,7 +20,8 @@ struct TokenLedgerTests {
         _ id: String,
         input: Int = 0,
         output: Int = 0,
-        cacheHit: Int = 0
+        cacheHit: Int = 0,
+        countsFromStart: Bool = true
     ) -> AgentNode {
         AgentNode(
             id: id,
@@ -30,7 +31,8 @@ struct TokenLedgerTests {
             inputTokens: input,
             outputTokens: output,
             cacheHitTokens: cacheHit,
-            lastTokenAt: now
+            lastTokenAt: now,
+            countsFromStart: countsFromStart
         )
     }
 
@@ -105,6 +107,124 @@ struct TokenLedgerTests {
 
         #expect(ledger.dayTokens(at: day(-31)).total == 0)
         #expect(ledger.summary(at: now) == TokenSummary(today: 1_000, week: 1_000, month: 1_000))
+    }
+
+    @Test func resumedSessionStartingAtEOFBooksItsNewTurns() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 1_000)])], at: day(-1))
+
+        ledger.record(
+            workspaces: [workspace([agent("session-1", input: 500, countsFromStart: false)])],
+            at: now
+        )
+
+        #expect(ledger.dayTokens(at: day(-1)).total == 1_000)
+        #expect(ledger.dayTokens(at: now).total == 500)
+    }
+
+    @Test func replayedSessionHoldsItsPersistedBaselineUntilNewTokensExceedIt() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 1_000)])], at: day(-1))
+
+        ledger.record(workspaces: [workspace([agent("session-1", input: 200)])], at: now)
+        #expect(ledger.dayTokens(at: now).total == 0)
+
+        ledger.record(workspaces: [workspace([agent("session-1", input: 1_000)])], at: now)
+        #expect(ledger.dayTokens(at: now).total == 0)
+
+        ledger.record(workspaces: [workspace([agent("session-1", input: 1_500)])], at: now)
+        #expect(ledger.dayTokens(at: now).total == 500)
+    }
+
+    @Test func sessionBaselineSurvivesDayHistoryPruning() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-old", input: 1_000)])], at: day(-31))
+
+        ledger.record(workspaces: [workspace([agent("session-old", input: 1_500)])], at: now)
+
+        #expect(ledger.dayTokens(at: day(-31)).total == 0)
+        #expect(ledger.dayTokens(at: now).total == 500)
+    }
+
+    @Test func sessionDroppedAndRecreatedBooksItsNewTurns() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 5_000)])], at: now)
+        ledger.record(workspaces: [], at: now)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 800)])], at: now)
+
+        #expect(ledger.summary(at: now).today == 5_800)
+    }
+
+    @Test func sessionResetSignalBooksNewTurnsWithoutObservedDrop() {
+        var ledger = DailyTokenLedger(calendar: calendar)
+        ledger.record(workspaces: [workspace([agent("session-1", input: 5_000)])], at: now)
+        ledger.record(
+            workspaces: [workspace([agent("session-1", input: 800, countsFromStart: false)])],
+            at: now
+        )
+
+        #expect(ledger.summary(at: now).today == 5_800)
+    }
+
+    @Test func relaunchWithinTenMinutesRebasesFullReplayOverPartialBaseline() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "surge-token-ledger-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let fileURL = tempDir.appending(path: "token-ledger.json", directoryHint: .notDirectory)
+
+        var firstRun = DailyTokenLedger(calendar: calendar)
+        firstRun.record(
+            workspaces: [workspace([agent("session-1", input: 800, countsFromStart: false)])],
+            at: now
+        )
+        #expect(firstRun.summary(at: now).today == 800)
+        try firstRun.save(to: fileURL)
+
+        var secondRun = DailyTokenLedger.load(from: fileURL, calendar: calendar)
+        secondRun.record(
+            workspaces: [workspace([agent("session-1", input: 5_800, countsFromStart: true)])],
+            at: now
+        )
+        #expect(secondRun.summary(at: now).today == 800)
+
+        secondRun.record(
+            workspaces: [workspace([agent("session-1", input: 6_000, countsFromStart: true)])],
+            at: now
+        )
+        #expect(secondRun.summary(at: now).today == 1_000)
+    }
+
+    @Test func partialBaselineSurvivesPurgeRecreateThenRelaunchRebases() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "surge-token-ledger-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let fileURL = tempDir.appending(path: "token-ledger.json", directoryHint: .notDirectory)
+
+        var firstRun = DailyTokenLedger(calendar: calendar)
+        firstRun.record(
+            workspaces: [workspace([agent("session-1", input: 800, countsFromStart: false)])],
+            at: now
+        )
+        firstRun.record(workspaces: [], at: now)
+        firstRun.record(
+            workspaces: [workspace([agent("session-1", input: 300, countsFromStart: false)])],
+            at: now
+        )
+        #expect(firstRun.summary(at: now).today == 1_100)
+        try firstRun.save(to: fileURL)
+
+        var secondRun = DailyTokenLedger.load(from: fileURL, calendar: calendar)
+        secondRun.record(
+            workspaces: [workspace([agent("session-1", input: 6_100, countsFromStart: true)])],
+            at: now
+        )
+        #expect(secondRun.summary(at: now).today == 1_100)
+
+        secondRun.record(
+            workspaces: [workspace([agent("session-1", input: 6_200, countsFromStart: true)])],
+            at: now
+        )
+        #expect(secondRun.summary(at: now).today == 1_200)
     }
 
     @Test func persistenceRoundTripDoesNotDoubleCountOnRelaunch() throws {

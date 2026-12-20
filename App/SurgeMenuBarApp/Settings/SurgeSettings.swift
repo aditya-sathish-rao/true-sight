@@ -206,6 +206,19 @@ final class SurgeSettings {
             )
             windows[accountID] = window
         }
+        for key in namedAPIKeys {
+            let authority: CostSource = key.provider == .deepseek ? .balanceDerived : .providerReported
+            accounts.append(
+                BillingAccount(
+                    id: key.id,
+                    family: key.provider,
+                    credentialRef: key.id,
+                    authority: authority,
+                    keyFingerprint: key.keyFingerprint,
+                    displayName: key.label
+                )
+            )
+        }
         let knownIDs = Set(accounts.map(\.id))
         return BillingConfiguration(
             accounts: accounts,

@@ -200,3 +200,86 @@ public struct WalletPoller: WalletPolling {
         }
     }
 }
+
+/// Polls the configured accounts and can swap that set while running, so adding or removing a
+/// named key changes the polled accounts without a relaunch.
+public actor WalletPollerController: WalletPolling {
+    nonisolated public let stream: AsyncStream<BalanceUpdate>
+    private let continuation: AsyncStream<BalanceUpdate>.Continuation
+    private let keys: any WalletKeyProviding
+    private let transport: any WalletTransport
+    private let scheduler: any WalletScheduler
+    private var configuration: WalletConfiguration
+    private var pollingTask: Task<Void, Never>?
+
+    public init(
+        configuration: WalletConfiguration = WalletConfiguration(),
+        keys: any WalletKeyProviding,
+        transport: any WalletTransport = URLSessionWalletTransport(),
+        scheduler: any WalletScheduler = SystemWalletScheduler()
+    ) {
+        let (stream, continuation) = AsyncStream<BalanceUpdate>.makeStream()
+        self.stream = stream
+        self.continuation = continuation
+        self.keys = keys
+        self.transport = transport
+        self.scheduler = scheduler
+        self.configuration = configuration
+        pollingTask = Self.start(
+            configuration: configuration,
+            keys: keys,
+            transport: transport,
+            scheduler: scheduler,
+            continuation: continuation
+        )
+    }
+
+    nonisolated public func updates() -> AsyncStream<BalanceUpdate> {
+        stream
+    }
+
+    public func update(accounts: [WalletAccount]) {
+        guard accounts != configuration.accounts else { return }
+        configuration = WalletConfiguration(
+            accounts: accounts,
+            pollInterval: configuration.pollInterval,
+            requestTimeout: configuration.requestTimeout,
+            backoff: configuration.backoff
+        )
+        pollingTask?.cancel()
+        pollingTask = Self.start(
+            configuration: configuration,
+            keys: keys,
+            transport: transport,
+            scheduler: scheduler,
+            continuation: continuation
+        )
+    }
+
+    public func stop() {
+        pollingTask?.cancel()
+        pollingTask = nil
+        continuation.finish()
+    }
+
+    private static func start(
+        configuration: WalletConfiguration,
+        keys: any WalletKeyProviding,
+        transport: any WalletTransport,
+        scheduler: any WalletScheduler,
+        continuation: AsyncStream<BalanceUpdate>.Continuation
+    ) -> Task<Void, Never> {
+        let poller = WalletPoller(
+            configuration: configuration,
+            keys: keys,
+            transport: transport,
+            scheduler: scheduler
+        )
+        return Task {
+            for await update in poller.updates() {
+                if Task.isCancelled { return }
+                continuation.yield(update)
+            }
+        }
+    }
+}

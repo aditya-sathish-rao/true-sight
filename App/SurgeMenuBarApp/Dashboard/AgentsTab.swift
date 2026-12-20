@@ -14,9 +14,16 @@ struct AgentsTab: View {
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
+    private var effectiveFilter: WorkspaceFilter {
+        guard case .workspace(let id) = filter,
+            model.storeModel.workspaces.contains(where: { $0.id == id })
+        else { return .all }
+        return filter
+    }
+
     private var workspaces: [WorkspaceRow] {
         let rows = model.storeModel.workspaces
-        guard case .workspace(let id) = filter else { return rows }
+        guard case .workspace(let id) = effectiveFilter else { return rows }
         return rows.filter { $0.id == id }
     }
 
@@ -36,7 +43,13 @@ struct AgentsTab: View {
     private var treeCard: some View {
         SurgeCard {
             VStack(alignment: .leading, spacing: SurgeSpacing.space2) {
-                WorkspaceChips(workspaces: model.workspaces, selection: $filter)
+                WorkspaceChips(
+                    workspaces: model.workspaces,
+                    selection: Binding(
+                        get: { effectiveFilter },
+                        set: { filter = $0 }
+                    )
+                )
                 ForEach(workspaces) { row in
                     workspaceSection(row)
                 }
@@ -116,7 +129,7 @@ struct AgentsTab: View {
                             .monospacedDigit()
                     }
                     .font(SurgeTypography.label)
-                    .foregroundStyle(SurgeColors.caution)
+                    .foregroundStyle(SurgeColors.caution(for: colorScheme))
                 }
                 Spacer(minLength: SurgeSpacing.space2)
                 Text(SurgeFormatting.spend(workspace.spendFigure))
@@ -194,6 +207,10 @@ private struct AgentRowItem: View {
 
     private var isExpanded: Bool { expandedAgentID == agent.id }
 
+    private var navigationAction: AgentNavigationAction {
+        WindowFocuser.action(harness: agent.harness?.kind, projectPath: workspace.projectPath)
+    }
+
     private var presentation: AgentRowPresentation {
         AgentRowPresentation(
             agent: agent,
@@ -208,20 +225,26 @@ private struct AgentRowItem: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AgentRow(presentation)
-                .contentShape(Rectangle())
-                .onTapGesture { toggleExpanded() }
-                .focusable()
-                .focusEffectDisabled()
-                .onKeyPress(.return) {
-                    toggleExpanded()
-                    return .handled
-                }
-                .onKeyPress(.space) {
-                    toggleExpanded()
-                    return .handled
-                }
-                .contextMenu { menuItems }
+            AgentRow(
+                presentation,
+                onJumpToWindow: {
+                    navigate()
+                },
+                navigationLabel: navigationAction.actionLabel
+            )
+            .contentShape(Rectangle())
+            .onTapGesture { toggleExpanded() }
+            .focusable()
+            .focusEffectDisabled()
+            .onKeyPress(.return) {
+                toggleExpanded()
+                return .handled
+            }
+            .onKeyPress(.space) {
+                toggleExpanded()
+                return .handled
+            }
+            .contextMenu { menuItems }
             if isExpanded {
                 detail
             }
@@ -263,6 +286,9 @@ private struct AgentRowItem: View {
 
     @ViewBuilder
     private var menuItems: some View {
+        Button(navigationAction.actionLabel) {
+            navigate()
+        }
         Button("Copy Session ID") {
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
@@ -271,8 +297,19 @@ private struct AgentRowItem: View {
         Button(model.isMuted(agent.id) ? "Unmute Alerts for This Agent" : "Mute Alerts for This Agent") {
             model.toggleMute(agent.id)
         }
-        Button("Reveal Working Directory in Finder") {
-            revealWorkingDirectory()
+        if case .openApp = navigationAction {
+            Button("Reveal Working Directory") {
+                revealWorkingDirectory()
+            }
+        }
+    }
+
+    private func navigate() {
+        Task {
+            _ = await WindowFocuser.focus(
+                harness: agent.harness?.kind,
+                projectPath: workspace.projectPath
+            )
         }
     }
 
@@ -299,76 +336,4 @@ private enum TokenCounts {
 /// The sub-agent indent the design system gives `AgentRow`, repeated here for the inline detail.
 private enum AgentRowMetrics {
     static let subAgentIndent: CGFloat = 16
-}
-
-/// First-run empty state showing detected local harnesses, proxy hint, and a shortcut to Settings.
-private struct EmptyAgentsCard: View {
-    let settings: SurgeSettings
-    @State private var sources: [DetectedSource] = []
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var systemContrast
-    @Environment(\.openSettings) private var openSettings
-
-    private var detectedColor: Color {
-        colorScheme == .dark ? SurgeColors.green : SurgeColors.emerald
-    }
-
-    private var detectedTextColor: Color {
-        colorScheme == .dark ? SurgeColors.green : SurgeInk.primary(for: colorScheme)
-    }
-
-    var body: some View {
-        SurgeCard {
-            VStack(alignment: .leading, spacing: SurgeSpacing.space2) {
-                Text("No active agents")
-                    .font(SurgeTypography.title)
-                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
-                VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
-                    ForEach(sources) { source in
-                        HStack(spacing: SurgeSpacing.space2) {
-                            Circle()
-                                .fill(
-                                    source.isDetected
-                                        ? detectedColor
-                                        : SurgeInk.tertiary(for: colorScheme, contrast: systemContrast).opacity(0.5)
-                                )
-                                .frame(width: 6, height: 6)
-                                .accessibilityHidden(true)
-                            Text(source.displayName)
-                                .font(SurgeTypography.meta)
-                                .foregroundStyle(SurgeInk.primary(for: colorScheme))
-                            Spacer(minLength: SurgeSpacing.space2)
-                            Text(source.isDetected ? "Detected" : "Not found")
-                                .font(SurgeTypography.meta)
-                                .foregroundStyle(
-                                    source.isDetected
-                                        ? detectedTextColor
-                                        : SurgeInk.secondary(for: colorScheme, contrast: systemContrast)
-                                )
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                Text("Proxy workers: 127.0.0.1:8899/deepseek or /openrouter")
-                    .font(SurgeTypography.meta)
-                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Button("Open Settings…") {
-                    openSettings()
-                }
-                .buttonStyle(.plain)
-                .font(SurgeTypography.meta)
-                .foregroundStyle(SurgeInk.primary(for: colorScheme))
-                .padding(.vertical, SurgeSpacing.space1)
-                .contentShape(Rectangle())
-            }
-        }
-        .task {
-            sources = settings.detectedSources()
-        }
-        .onChange(of: settings.disabledSourceIDs) {
-            sources = settings.detectedSources()
-        }
-    }
 }

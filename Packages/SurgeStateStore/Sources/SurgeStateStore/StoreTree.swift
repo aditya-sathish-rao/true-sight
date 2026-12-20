@@ -100,7 +100,7 @@ public struct StoreTree: Sendable, Equatable {
 
     /// The Low or Empty modifier for an account, or nil when it is unavailable or unknown.
     public func balanceLevel(forProvider provider: String) -> BalanceLevel? {
-        guard let balance = balances.first(where: { $0.provider == provider }) else { return nil }
+        guard let balance = balances.first(where: { $0.id == provider }) else { return nil }
         return balance.amountUSD.map(balanceThresholds.level(forUSD:))
     }
 
