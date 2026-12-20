@@ -1,51 +1,111 @@
 <p align="center">
-  <img src="App/SurgeMenuBarApp/Brand/AppIcon.svg" width="128" alt="Surge app icon">
+  <img src="App/SurgeMenuBarApp/Brand/AppIcon.svg" width="176" alt="Surge’s violet eye with a lime pupil">
 </p>
 
 <h1 align="center">Surge</h1>
 
 <p align="center">
-  A native macOS menu bar app and desktop widget for live multi-agent swarms.<br>
-  See which agents are working, waiting on you, stalled or finished - without leaving your menu bar.
+  See which coding agents need you, right from your Mac’s menu bar.<br>
+  Follow Claude Code, Codex, Antigravity and pi across projects.
 </p>
 
 <p align="center">
-  <a href="#what-surge-shows">Features</a> ·
   <a href="#install">Install</a> ·
-  <a href="#privacy--security">Privacy</a> ·
+  <a href="#what-surge-shows">Features</a> ·
+  <a href="#private-by-default">Privacy</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#development">Development</a> ·
-  <a href="#contributing">Contributing</a>
+  <a href="#contributing">Contribute</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/aditya-sathish-rao/surge/actions/workflows/ci.yml"><img src="https://github.com/aditya-sathish-rao/surge/actions/workflows/ci.yml/badge.svg?branch=main&event=push" alt="CI status"></a>
   <a href="#platform"><img src="https://img.shields.io/badge/macOS-14%2B-black" alt="macOS 14 or newer"></a>
-  <a href="#platform"><img src="https://img.shields.io/badge/Swift-6-orange" alt="Swift 6"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License Apache 2.0"></a>
+  <a href="#platform"><img src="https://img.shields.io/badge/Swift-6-A86BD6" alt="Swift 6"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-03C37B" alt="License Apache 2.0"></a>
+</p>
+
+<p align="center">
+  <a href="screenshots/agents.png"><img src="screenshots/agents.png" width="35%" alt="Six coding agents grouped under Antigravity and firstmate, with workers nested under each parent"></a>
+  &nbsp;
+  <a href="screenshots/usage.png"><img src="screenshots/usage.png" width="43%" alt="Token throughput over 30 minutes, cache hits by workspace and context usage by agent"></a>
 </p>
 
 > Status: in progress. The app, the widget and the six Swift packages are implemented and working. What remains is polish, end-to-end hardening and packaging. See [`tasks/`](tasks/).
 
-Surge watches what your coding agents are doing right now: which ones are working, waiting on you, stalled or finished, how full each context window is, how fast tokens are flowing, and what today's run costs. It reads existing transcripts and local agent state as well as a local pass-through proxy. No hooks or harness configuration changes are required.
-
-**What it is not**: Surge is not a 100-provider billing dashboard. It is built specifically for watching live multi-agent swarms from one native macOS window.
-
 ## What Surge shows
 
-Every surface reads from the same state and the same design system.
+When a coding agent asks a question, the menu bar bolt changes to a warning triangle. Click it to see which workspace needs you. Agents waiting for your answer appear above the ones still working.
 
-| Surface | What it is |
+- **Agents.** Follow each project’s orchestrator and workers. See when an agent needs an answer, goes quiet or finishes.
+- **Usage.** Track token counts and cache hits. The Fuse shows how much context each agent has used, with markers at 70% and 90%.
+- **Spend.** Check today’s estimated cost by agent or workspace. Connect a DeepSeek or OpenRouter account to see its prepaid balance.
+- **Desktop widget.** Choose Small for a quick status check, Medium for the most urgent agents or Large for the agent tree.
+- **Notifications.** Get an alert when an agent needs an answer or a prepaid balance runs out.
+
+Select an agent to jump to its session or project folder. Drag the popover away from the menu bar to keep it open as a floating panel. Surge is read-only. Answer questions in the original session.
+
+<details>
+<summary>See a single agent and a filtered workspace</summary>
+
+<p align="center">
+  <a href="screenshots/working.png"><img src="screenshots/working.png" width="51%" alt="Gemini working in Antigravity with 30% of its context used"></a>
+  &nbsp;
+  <a href="screenshots/filtered.png"><img src="screenshots/filtered.png" width="31%" alt="Antigravity selected to show one orchestrator and its three workers"></a>
+</p>
+
+</details>
+
+## Install
+
+You need a Mac running **macOS 14 Sonoma or later**. Build from source until the first DMG is published.
+
+### Build from source
+
+Install the full Xcode app and [Homebrew](https://brew.sh/), then run these commands in Terminal.
+
+```sh
+git clone https://github.com/aditya-sathish-rao/surge.git
+cd surge
+brew install xcodegen swiftlint swift-format
+make run
+```
+
+Click the bolt in the menu bar to open Surge. To add the widget, right-click the desktop, choose **Edit Widgets** and search for **Surge**.
+
+### Homebrew Cask
+
+The [Surge cask](Casks/surge.rb) expects `Surge-0.1.0.dmg` in the [v0.1.0 release](https://github.com/aditya-sathish-rao/surge/releases). Once that file is available, install from this repository’s tap.
+
+```sh
+brew tap aditya-sathish-rao/surge https://github.com/aditya-sathish-rao/surge.git
+brew install --cask aditya-sathish-rao/surge/surge
+open -a Surge
+```
+
+To remove the Homebrew installation, quit Surge and run `brew uninstall --cask aditya-sathish-rao/surge/surge`.
+
+## Private by default
+
+Surge reads session metadata on your Mac. It stores provider keys in the macOS Keychain. The optional proxy listens only on `127.0.0.1` and forwards requests to the configured provider.
+
+| What Surge reads | What Surge never reads |
 | --- | --- |
-| Menu bar item | One compact template glyph: `exclamationmark.triangle.fill` when any agent needs you, otherwise `bolt.fill`. Its VoiceOver label speaks the running agents, how many need you, and today's spend. Never animates. |
-| Popover and panel | A 360pt dashboard with native macOS Light and Dark themes and three tabs: Agents, Usage and Spend. Drag it off the menu bar to detach it as a floating panel. |
-| Desktop widget | One widget, "Surge", in Small, Medium and Large, adapting to Light and Dark appearances. Small answers "is anything wrong?". Medium lists the four most urgent agents plus plans/balances. Large shows the full agent tree, a 7-day spend chart and plans/balances. |
-| Notifications | Opt-in only, apart from "waiting for you" and an empty balance. Routine state never notifies. |
+| Token counts (input, output, cache hit/miss) | Prompt text or system instructions |
+| Model IDs, timestamps, and harness versions | Assistant responses or reasoning traces |
+| Project workspace paths and session/parent IDs | Tool call arguments, file contents, or command output |
+| Prepaid balance endpoints (for configured keys) | Unconfigured provider accounts or third-party telemetry |
+
+## How it works
+
+Surge combines local session updates, optional proxy usage and provider balances in one state store. The menu bar and popover update live. The widget reads a local snapshot on macOS’s refresh schedule.
+
+<details>
+<summary>Agent states and how Surge detects them</summary>
 
 ### Agents and harnesses
 
 - **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity and pi, including sub-agent trees.
-- **Six-state status model**: Working, Waiting for you, Stalled, Finished, Failed and Idle, plus Compacting, Cancelled, Inactive and No signal. Finished is green and only appears on a host-confirmed success; an ordinary turn end settles to Idle. A structured question or a verified blocked Herdr pane can raise Waiting for you.
 - **Structured question detection**: Surge reads calls such as `AskUserQuestion`, `request_user_input`, `ask_question` and `ask_user_question`. A matching reply or newer activity clears the wait. A verified Herdr pane can also report a blocked prompt. A missing pane retires a wait raised by Herdr. A failed poll leaves the state unchanged.
 - **Confirmed outcomes**: Codex `task_complete` and Claude Code `result` with subtype `success` confirm completion. Explicit outcomes are preserved even when token usage is missing. Replayed events cannot overwrite confirmed outcomes. Resuming work starts a fresh stall window without adding tokens.
 - **Direct session navigation**: every row offers the most precise verified destination: a Codex Desktop thread by `codex://threads/<thread-id>`, a unique Herdr pane matched by its native `agent_session` reference, a verified parent session, a known running host app, then the project folder. A folder, pane title or provider alone never identifies a session.
@@ -55,13 +115,13 @@ Ordinary pi stops, Antigravity planner responses without tool calls and Claude C
 
 ### Agent states
 
-Every agent is in exactly one state. Each state is carried by a symbol, a word and a meter treatment, so it reads without colour.
+Each agent has one state. Its symbol, label and meter make the state readable without colour.
 
 | State | Meaning |
 | --- | --- |
 | Working | Recent activity or resumed work within the stall threshold (120 seconds by default, configurable per model) |
 | Waiting for you | Blocked on a permission prompt or a question |
-| Stalled | The agent remained Working without new evidence of progress for at least the threshold |
+| Possibly stalled | The agent remained Working without new evidence of progress for at least the threshold |
 | Finished | The harness explicitly reported success |
 | Failed | The harness reported a run error |
 | Cancelled | The harness reported an interruption or cancellation |
@@ -72,64 +132,14 @@ Every agent is in exactly one state. Each state is carried by a symbol, a word a
 
 Sub-agents sit under their parent and never change the parent's state. Workspaces and agents that need attention always sort first.
 
-### Usage, spend and balances
+</details>
 
-- Active agents and sub-agents, grouped by project workspace
-- Token throughput: input, output and cache hit and miss
-- Context window usage per agent, shown on the Fuse meter with markers at 70% and 90%
-- Estimated spend per agent and workspace, calculated locally from a bundled pricing table
-- Prepaid balance per provider account (DeepSeek and OpenRouter), polled every 60 seconds, plus subscription plan windows (Claude, Codex, Antigravity) showing burn and headroom against a budget you set
+<details>
+<summary>Data sources, local proxy and Swift packages</summary>
 
 ### Local proxy
 
 DeepSeek and OpenRouter workers can route through a local pass-through proxy at `127.0.0.1:8899`, with exact routed model IDs and per-key caps. Point a worker at the proxy by setting its base URL, for example `OPENAI_BASE_URL=http://127.0.0.1:8899/deepseek` or `http://127.0.0.1:8899/openrouter`. The proxy forwards the worker's own credentials untouched and only reads the usage figures from the response.
-
-## Install
-
-### Build from source
-
-Release builds are not published yet. Requires macOS 14 (Sonoma) or later, full Xcode, and `xcodegen`, `swiftlint`, and `swift-format`:
-
-```sh
-brew install xcodegen swiftlint swift-format
-make run
-```
-
-See [Development](#development) for Xcode setup, signing, and tests.
-
-### Release build
-
-```sh
-make release
-```
-
-`make release` builds a Release `Surge.app`, wraps it in `build/Surge-<version>.dmg` and prints the SHA-256. Set `DEVELOPER_ID_APP` to sign with a Developer ID, and `NOTARY_PROFILE` to notarize and staple the DMG. Development builds stay unsigned until the MVP. The Homebrew Cask that installs a published DMG lives in `Casks/surge.rb`; replace its `sha256 :no_check` with the printed SHA-256 when tagging a release.
-
-## Privacy & Security
-
-Surge is local-first. It reads metadata from local transcripts and a loopback-only proxy, and keeps API keys in the macOS Keychain.
-
-> - **Keychain-only keys**: API keys live in the macOS Keychain, never in plist files, UserDefaults, or disk logs.
-> - **`127.0.0.1`-only proxy**: The local pass-through proxy binds exclusively to loopback and is never reachable from the network.
-> - **Zero prompt/response text decoded or stored**: Transcript and proxy parsers use metadata such as tool names, call IDs, token counts, model names and timestamps. They skip message text, arguments and tool output.
-> - **Apache 2.0**: Open-source licensed under Apache 2.0.
-
-### What Surge reads vs. never reads
-
-| What Surge reads | What Surge never reads |
-| --- | --- |
-| Token counts (input, output, cache hit/miss) | Prompt text or system instructions |
-| Model IDs, timestamps, and harness versions | Assistant responses or reasoning traces |
-| Project workspace paths and session/parent IDs | Tool call arguments, file contents, or command output |
-| Prepaid balance endpoints (for configured keys) | Unconfigured provider accounts or third-party telemetry |
-
-## Platform
-
-Surge is a **macOS 14 (Sonoma) or later** app, written in Swift 6 and SwiftUI. It is not an iOS or iPadOS app. It is distributed outside the Mac App Store because it needs direct access to local harness directories (such as `~/.claude`) and the local process table, which the App Sandbox does not allow.
-
-## How it works
-
-Three independent pipelines feed one in-process state store, which drives all three surfaces.
 
 ```
 Claude Code  -> ~/.claude/projects/**/*.jsonl                        -> Pipeline A (transcript tailer)
@@ -160,6 +170,12 @@ Each package is a hard compile boundary with its own tests.
 | `SurgeStateStore` | The actor that merges all pipelines, detects stalls, sorts and totals |
 | `SurgeMenuBarApp` | App target: menu bar, settings, shortcut, notifications, snapshot writer |
 | `SurgeWidget` | Widget extension target, reads the snapshot only |
+
+</details>
+
+## Platform
+
+Surge runs on **macOS 14 Sonoma or later** and uses Swift 6 and SwiftUI. It is distributed outside the Mac App Store because it needs direct access to local harness directories (such as `~/.claude`) and the local process table, which the App Sandbox does not allow.
 
 ## Development
 
@@ -225,6 +241,14 @@ make test    # run the tests of every package and the widget
 make lint    # SwiftLint and swift-format, zero warnings allowed
 make format  # apply swift-format
 ```
+
+### Release build
+
+```sh
+make release
+```
+
+`make release` builds a Release `Surge.app`, wraps it in `build/Surge-<version>.dmg` and prints the SHA-256. Set `DEVELOPER_ID_APP` to sign with a Developer ID, and `NOTARY_PROFILE` to notarize and staple the DMG. Development builds stay unsigned until the MVP. The [Homebrew cask](Casks/surge.rb) installs the published DMG. Replace its `sha256 :no_check` with the printed SHA-256 when tagging a release.
 
 ## Documentation
 
