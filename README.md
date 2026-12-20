@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="App/SurgeMenuBarApp/Brand/AppIcon.svg" width="176" alt="Surge’s violet eye with a lime pupil">
+  <img src="App/SurgeMenuBarApp/Brand/AppIcon.svg?v=lookout" width="176" alt="Surge’s violet eye with a lime pupil">
 </p>
 
 <h1 align="center">Surge</h1>
@@ -58,32 +58,28 @@ Select an agent to jump to its session or project folder. Drag the popover away 
 
 ## Install
 
-You need a Mac running **macOS 14 Sonoma or later**. Build from source until the first DMG is published.
+Surge requires **macOS 14 Sonoma or later**. The first Mac download is still in development. Check [Releases](https://github.com/aditya-sathish-rao/surge/releases) for availability or [build from source](#build-from-source) today.
 
-### Build from source
+When the DMG is available, open it, drag **Surge** to **Applications**, then launch it. Click the bolt in the menu bar to see your agents.
 
-Install the full Xcode app and [Homebrew](https://brew.sh/), then run these commands in Terminal.
+<details>
+<summary>Install with Homebrew after the first release</summary>
 
-```sh
-git clone https://github.com/aditya-sathish-rao/surge.git
-cd surge
-brew install xcodegen swiftlint swift-format
-make run
-```
-
-Click the bolt in the menu bar to open Surge. To add the widget, right-click the desktop, choose **Edit Widgets** and search for **Surge**.
-
-### Homebrew Cask
-
-The [Surge cask](Casks/surge.rb) expects `Surge-0.1.0.dmg` in the [v0.1.0 release](https://github.com/aditya-sathish-rao/surge/releases). Once that file is available, install from this repository’s tap.
+Add the Surge tap once.
 
 ```sh
 brew tap aditya-sathish-rao/surge https://github.com/aditya-sathish-rao/surge.git
-brew install --cask aditya-sathish-rao/surge/surge
-open -a Surge
 ```
 
-To remove the Homebrew installation, quit Surge and run `brew uninstall --cask aditya-sathish-rao/surge/surge`.
+Install Surge.
+
+```sh
+brew install surge-widget
+```
+
+Open **Surge Widget** from Applications. Homebrew uses this name to avoid a conflict with the [Surge network utility](https://formulae.brew.sh/cask/surge).
+
+</details>
 
 ## Private by default
 
@@ -179,12 +175,16 @@ Surge runs on **macOS 14 Sonoma or later** and uses Swift 6 and SwiftUI. It is d
 
 ## Development
 
-### Requirements
+### Build from source
 
-- A Mac running macOS 14 or later
-- Full Xcode (not only the command line tools), selected as the active developer directory
-- Node.js, only to install the agent skills below
-- XcodeGen, SwiftLint and swift-format: `brew install xcodegen swiftlint swift-format`
+On macOS 14 or later, install Xcode and [Homebrew](https://brew.sh/). XcodeGen generates the project for local builds.
+
+```sh
+git clone https://github.com/aditya-sathish-rao/surge.git
+cd surge
+brew install xcodegen
+make run
+```
 
 If `xcodebuild` reports that it requires Xcode, point it at the app:
 
@@ -194,7 +194,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
 ### Agent skills
 
-Agents working in this repo follow these skills for Swift and design quality. Install them once per machine:
+Contributors using coding agents can install the required skills with Node.js and npx.
 
 ```sh
 npx skills add dpearson2699/swift-ios-skills
@@ -236,6 +236,12 @@ The app and widget bundle the variable Geist Sans font (SIL Open Font License 1.
 
 ### Tests and checks
 
+Only contributors running the lint and formatting checks need these tools.
+
+```sh
+brew install swiftlint swift-format
+```
+
 ```sh
 make test    # run the tests of every package and the widget
 make lint    # SwiftLint and swift-format, zero warnings allowed
@@ -248,7 +254,7 @@ make format  # apply swift-format
 make release
 ```
 
-`make release` builds a Release `Surge.app`, wraps it in `build/Surge-<version>.dmg` and prints the SHA-256. Set `DEVELOPER_ID_APP` to sign with a Developer ID, and `NOTARY_PROFILE` to notarize and staple the DMG. Development builds stay unsigned until the MVP. The [Homebrew cask](Casks/surge.rb) installs the published DMG. Replace its `sha256 :no_check` with the printed SHA-256 when tagging a release.
+`make release` builds a Release `Surge.app`, wraps it in `build/Surge-<version>.dmg` and prints the SHA-256. Set `DEVELOPER_ID_APP` to sign with a Developer ID, and `NOTARY_PROFILE` to notarize and staple the DMG. Development builds stay unsigned until the MVP. The [Homebrew cask](Casks/surge-widget.rb) installs the published DMG. Replace its `sha256 :no_check` with the printed SHA-256 when tagging a release.
 
 ## Documentation
 

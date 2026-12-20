@@ -1,4 +1,4 @@
-cask "surge" do
+cask "surge-widget" do
   version "0.1.0"
   # Replace :no_check with the real SHA-256 from scripts/release.sh on a tagged release.
   sha256 :no_check
@@ -10,7 +10,7 @@ cask "surge" do
 
   depends_on macos: ">= :sonoma"
 
-  app "Surge.app"
+  app "Surge.app", target: "Surge Widget.app"
 
   zap trash: [
     "~/Library/Application Support/Surge",
