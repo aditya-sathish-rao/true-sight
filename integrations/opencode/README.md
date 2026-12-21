@@ -74,6 +74,7 @@ The baseline is in memory for one plugin lifetime. After a plugin reload, the fi
 
 - Session IDs must match `^[A-Za-z0-9_-]+$` before being used in a path. Other events are ignored.
 - Symlink output roots and symlink session files are rejected. Files are opened with `O_NOFOLLOW`, `O_APPEND` and mode `0600`.
+- Multiple plugin instances loaded in one OpenCode process coordinate by output root, session and event ID, so each native event is written once.
 - Invalid records, malformed events, failed subscriptions and filesystem errors are caught. Monitoring failures never throw into OpenCode, block its event loop or change its behaviour.
 - Only allowlisted metadata is read from events. Prompts, responses, tool arguments, secrets, permission messages, error messages, command output and resource lists are never copied into a record or logged.
 

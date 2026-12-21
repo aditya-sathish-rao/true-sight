@@ -205,6 +205,48 @@ test("plugin subscribes to allowlisted native events and writes only allowlisted
   }
 })
 
+test("two plugin instances loaded for different locations write each native event once", async () => {
+  const root = await tempDir()
+  try {
+    const t0 = Date.UTC(2026, 11, 21, 9, 0, 0)
+    const events = [
+      {
+        id: "dupe_1",
+        created: t0,
+        type: "permission.asked",
+        location: { directory: "/example/location-a" },
+        data: { sessionID: "ses_shared", id: "p1" },
+      },
+      {
+        id: "dupe_2",
+        created: t0 + 1000,
+        type: "permission.replied",
+        location: { directory: "/example/location-a" },
+        data: { sessionID: "ses_shared", requestID: "p1" },
+      },
+    ]
+
+    const first = createTrueSightPlugin({ root })
+    const second = createTrueSightPlugin({ root })
+    const firstContext = fakeContext(events)
+    const secondContext = fakeContext(events)
+    const firstCleanup = first.setup(firstContext.ctx)
+    const secondCleanup = second.setup(secondContext.ctx)
+    await Promise.all([firstContext.done, secondContext.done])
+    await firstCleanup()
+    await secondCleanup()
+
+    const raw = await readFile(join(root, "ses_shared.jsonl"), "utf8")
+    const records = raw.trimEnd().split("\n").map((line) => JSON.parse(line))
+    assert.deepEqual(
+      records.map((record) => record.id),
+      ["dupe_1", "dupe_2"],
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test("plugin setup survives subscription and filesystem failures", async () => {
   const base = await tempDir()
   try {
