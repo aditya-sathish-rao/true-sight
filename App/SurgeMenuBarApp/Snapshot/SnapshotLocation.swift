@@ -1,14 +1,17 @@
 import Foundation
+import Security
 import SurgeCore
 
-/// Where the widget reads its snapshot from.
+/// Where the app writes and the widget reads the snapshot.
 ///
-/// Signing is not available before the MVP, so there is no App Group container yet. The local MVP
-/// location lives under Application Support behind this one type, so moving to the App Group
-/// container later is a change to `localMVP` alone.
+/// A signed build with the shared App Group entitlement uses the group container. Local unsigned
+/// builds cannot write there, so both processes fall back to Application Support. Both sides use
+/// this same rule, so they never read and write different files.
 struct SnapshotLocation: Equatable, Sendable {
     /// The kind the widget registers with WidgetKit. Task 08 reads the same constant.
     static let widgetKind = "SurgeAgents"
+    static let appGroupIdentifier = "group.com.adityarao.surge"
+    static let folderName = "Surge"
     static let fileName = "snapshot.json"
 
     let directory: URL
@@ -17,6 +20,16 @@ struct SnapshotLocation: Equatable, Sendable {
         directory.appending(path: Self.fileName, directoryHint: .notDirectory)
     }
 
+    /// The snapshot location shared with the widget: the App Group container when this process
+    /// has the entitlement and can use it, Application Support otherwise.
+    static func shared(fileManager: FileManager = .default) -> SnapshotLocation {
+        if let directory = appGroupDirectory(fileManager: fileManager) {
+            return SnapshotLocation(directory: directory)
+        }
+        return local(fileManager: fileManager)
+    }
+
+    /// The app's own Application Support folder, for non-shared state and local development.
     static func local(fileManager: FileManager = .default) -> SnapshotLocation {
         let support =
             fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -24,7 +37,31 @@ struct SnapshotLocation: Equatable, Sendable {
                 path: "Library/Application Support",
                 directoryHint: .isDirectory
             )
-        return SnapshotLocation(directory: support.appending(path: "Surge", directoryHint: .isDirectory))
+        return SnapshotLocation(directory: support.appending(path: folderName, directoryHint: .isDirectory))
+    }
+
+    private static func appGroupDirectory(fileManager: FileManager) -> URL? {
+        guard hasAppGroupEntitlement,
+            let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)
+        else { return nil }
+        do {
+            try fileManager.createDirectory(at: container, withIntermediateDirectories: true)
+            return container
+        } catch {
+            return nil
+        }
+    }
+
+    private static var hasAppGroupEntitlement: Bool {
+        guard let task = SecTaskCreateFromSelf(nil),
+            let value = SecTaskCopyValueForEntitlement(
+                task,
+                "com.apple.security.application-groups" as CFString,
+                nil
+            ),
+            let groups = value as? [String]
+        else { return false }
+        return groups.contains(appGroupIdentifier)
     }
 }
 
@@ -35,7 +72,7 @@ struct SnapshotLocation: Equatable, Sendable {
 struct SnapshotFileStore: Sendable {
     let location: SnapshotLocation
 
-    init(location: SnapshotLocation = .local()) {
+    init(location: SnapshotLocation = .shared()) {
         self.location = location
     }
 

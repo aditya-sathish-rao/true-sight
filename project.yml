@@ -38,6 +38,8 @@ targets:
       path: App/SurgeMenuBarApp/Info.plist
       properties:
         CFBundleDisplayName: Surge
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.developer-tools
         ATSApplicationFontsPath: Fonts
@@ -66,6 +68,8 @@ targets:
       path: Widget/SurgeWidget/Info.plist
       properties:
         CFBundleDisplayName: Surge
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         ATSApplicationFontsPath: Fonts

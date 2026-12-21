@@ -250,11 +250,24 @@ make format  # apply swift-format
 
 ### Release build
 
+`make release` builds a universal Release (Apple Silicon and Intel), signs `SurgeWidget.appex` and `Surge.app` with hardened runtime, wraps them in `build/Surge-<version>.dmg`, signs the DMG, notarizes and staples it, verifies Gatekeeper accepts it, and updates the [Homebrew cask](Casks/surge-widget.rb) with the version and SHA-256. Publishing requires a Developer ID Application certificate in your Keychain and notarization credentials stored under a `notarytool` Keychain profile. Credentials stay on the Mac and are never written to the repo.
+
 ```sh
-make release
+# One time: list the installed Developer ID identity.
+security find-identity -v -p codesigning
+
+# One time: store notarization credentials in the Keychain.
+xcrun notarytool store-credentials "surge-notary" \
+  --apple-id you@example.com --team-id TEAMID --password APP_SPECIFIC_PASSWORD
+
+export DEVELOPER_ID_APP="Developer ID Application: Your Name (TEAMID)"
+export NOTARY_PROFILE="surge-notary"
+./scripts/release.sh 0.1.0
 ```
 
-`make release` builds a Release `Surge.app`, wraps it in `build/Surge-<version>.dmg` and prints the SHA-256. Set `DEVELOPER_ID_APP` to sign with a Developer ID, and `NOTARY_PROFILE` to notarize and staple the DMG. Development builds stay unsigned until the MVP. The [Homebrew cask](Casks/surge-widget.rb) installs the published DMG. Replace its `sha256 :no_check` with the printed SHA-256 when tagging a release.
+Then create tag `v0.1.0`, upload `build/Surge-0.1.0.dmg` to that GitHub release, and commit the updated `Casks/surge-widget.rb`. Users install with `brew tap aditya-sathish-rao/surge https://github.com/aditya-sathish-rao/surge.git` and `brew install surge-widget`.
+
+For a local unsigned DMG only, set `ALLOW_UNSIGNED_RELEASE=1`. It is not distributable because Gatekeeper will warn on it.
 
 ## Documentation
 

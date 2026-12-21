@@ -14,6 +14,7 @@ cask "surge-widget" do
 
   zap trash: [
     "~/Library/Application Support/Surge",
+    "~/Library/Group Containers/group.com.adityarao.surge",
     "~/Library/Preferences/com.adityarao.surge.plist",
   ]
 end
