@@ -174,14 +174,22 @@ public actor TranscriptTailer: SessionTailing {
         // Sessions resumed from EOF or a checkpoint skip line 1, where pi and Codex record `cwd`.
         // Seed metadata from the first line without emitting any turn.
         if offset > 0 {
-            reader.prepareForResume(from: file.url, offset: offset)
+            let resumed = reader.prepareForResume(from: file.url, offset: offset)
+            projectPath = resumed.projectPath
+            if let resumedProvider = resumed.provider { provider = resumedProvider }
+            harnessVersion = resumed.harnessVersion
+            seededModel = resumed.modelName ?? resumed.activity?.model ?? resumed.turn?.model
+            if let recorded = resumed.nativeSession, !recorded.value.isEmpty {
+                nativeSession = recorded
+            }
             if let headerLine = Self.firstLine(of: file.url) {
                 let entry = reader.ingest(line: headerLine, at: now)
-                projectPath = entry.projectPath
-                provider = entry.provider ?? provider
-                (harnessVersion, seededModel) = (
-                    entry.harnessVersion, entry.activity?.model ?? entry.modelName ?? entry.turn?.model
-                )
+                if projectPath == nil { projectPath = entry.projectPath }
+                if let entryProvider = entry.provider { provider = entryProvider }
+                if harnessVersion == nil { harnessVersion = entry.harnessVersion }
+                if seededModel == nil {
+                    seededModel = entry.activity?.model ?? entry.modelName ?? entry.turn?.model
+                }
                 if let recorded = entry.nativeSession, !recorded.value.isEmpty {
                     nativeSession = recorded
                 }

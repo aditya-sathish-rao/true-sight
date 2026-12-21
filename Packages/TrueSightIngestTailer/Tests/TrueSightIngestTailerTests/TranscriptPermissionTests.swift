@@ -428,6 +428,78 @@ struct TranscriptPermissionTests {
         await second.shutdown()
     }
 
+    @Test func olderOutcomePreservesNewerPendingWait() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.openCodeSessionURL()
+        let tailer = makeOpenCodeTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+
+        try fixture.append(
+            try openCodeLine("e1", type: "working", seconds: 0, model: "example-model") + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 2)
+        try fixture.append(
+            try openCodeLine("e2", type: "permission.asked", seconds: 10, requestID: "p1") + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 3)
+        try fixture.append(
+            try openCodeLine("e3", type: "usage", seconds: 25, model: "example-model", input: 10) + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 5)
+        try fixture.append(try openCodeLine("e4", type: "failed", seconds: 20) + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 6)
+        #expect(await tailer.checkpoints().first?.pendingPermissionDates?["p1"] != nil)
+        #expect(statusActivities(in: recorder.recordedEvents()).last == .waitingForYou)
+
+        try fixture.append(
+            try openCodeLine("e5", type: "permission.replied", seconds: 26, requestID: "p1") + "\n", to: url)
+        await tailer.refresh()
+        let events = await recorder.wait(forCount: 7)
+        #expect(statusActivities(in: events).last == .working)
+        await tailer.shutdown()
+    }
+
+    @Test func checkpointResumeSeedsRecoveredMetadataWhenFirstOrLastLineIsMalformed() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.openCodeSessionURL()
+        let malformedFirst = try openCodeLine(
+            "bad-first", type: "working", seconds: 0, workspace: "/bad-first", model: "bad-first"
+        ).replacingOccurrences(of: "2026-12-21T09:00:00.000Z", with: "not-a-timestamp")
+        let malformedLast = try openCodeLine(
+            "bad-last", type: "working", seconds: 4, workspace: "/bad-last", model: "bad-last"
+        ).replacingOccurrences(of: "2026-12-21T09:00:04.000Z", with: "not-a-timestamp")
+        let content =
+            malformedFirst + "\n"
+            + (try openCodeLine("e2", type: "working", seconds: 1, workspace: "/b", model: "B")) + "\n"
+            + (try openCodeLine("e3", type: "permission.asked", seconds: 2, workspace: "/b", requestID: "p1"))
+            + "\n"
+            + malformedLast + "\n"
+        try fixture.append(content, to: url)
+
+        let first = makeOpenCodeTailer(fixture)
+        let firstRecorder = EventRecorder(first.events())
+        await first.refresh()
+        _ = await firstRecorder.wait(forCount: 2)
+        let checkpoints = await first.checkpoints()
+        #expect(checkpoints.first?.pendingPermissionDates?["p1"] != nil)
+        await first.shutdown()
+
+        let second = makeOpenCodeTailer(fixture, checkpoints: checkpoints)
+        let secondRecorder = EventRecorder(second.events())
+        await second.refresh()
+        let resumed = await secondRecorder.wait(forCount: 2)
+        let descriptor = try #require(appeared(in: resumed).first)
+        #expect(descriptor.projectPath == "/b")
+        #expect(descriptor.modelName == "B")
+        #expect(statusActivities(in: resumed) == [.waitingForYou])
+        await second.shutdown()
+    }
+
     @Test func checkpointRecoveryPreservesPendingQuestion() async throws {
         let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
         defer { fixture.remove() }

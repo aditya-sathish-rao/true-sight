@@ -72,14 +72,15 @@ struct OpenCodeReader: TranscriptFileReader {
     private var model: String?
     private var resuming = false
 
-    mutating func prepareForResume(from url: URL, offset: UInt64) {
+    mutating func prepareForResume(from url: URL, offset: UInt64) -> SourceEntry {
         var resumedWorkspace: String?
         var resumedModel: String?
         scanLinesBackward(from: url, before: offset) { line in
             guard let record = try? JSONDecoder().decode(OpenCodeRecord.self, from: line),
                 record.version == 1,
                 !record.id.isEmpty,
-                record.sessionID == sessionID
+                record.sessionID == sessionID,
+                TranscriptTimestamp.parse(record.timestamp) != nil
             else { return false }
             if resumedWorkspace == nil, let value = record.workspace, !value.isEmpty {
                 resumedWorkspace = value
@@ -92,6 +93,7 @@ struct OpenCodeReader: TranscriptFileReader {
         if let resumedWorkspace { workspace = resumedWorkspace }
         if let resumedModel { model = resumedModel }
         resuming = resumedWorkspace != nil || resumedModel != nil
+        return SourceEntry(projectPath: workspace, modelName: model)
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {

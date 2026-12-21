@@ -57,7 +57,7 @@ struct CopilotCLIReader: TranscriptFileReader {
     private var harnessVersion: String?
     private var resuming = false
 
-    mutating func prepareForResume(from url: URL, offset: UInt64) {
+    mutating func prepareForResume(from url: URL, offset: UInt64) -> SourceEntry {
         var resumedWorkspace: String?
         var resumedModel: String?
         var resumedVersion: String?
@@ -102,6 +102,11 @@ struct CopilotCLIReader: TranscriptFileReader {
         if let resumedModel { model = resumedModel }
         if let resumedVersion { harnessVersion = resumedVersion }
         resuming = resumedWorkspace != nil || resumedModel != nil || resumedVersion != nil
+        return SourceEntry(
+            projectPath: workspace,
+            harnessVersion: harnessVersion,
+            modelName: model
+        )
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {

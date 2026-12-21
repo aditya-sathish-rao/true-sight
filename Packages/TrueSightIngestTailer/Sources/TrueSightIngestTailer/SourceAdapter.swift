@@ -139,11 +139,13 @@ struct SourceEntry {
 /// tailer never has to re-read earlier bytes. A source with no such state leaves the method alone.
 protocol TranscriptFileReader {
     mutating func ingest(line: Data, at date: Date) -> SourceEntry
-    mutating func prepareForResume(from url: URL, offset: UInt64)
+    mutating func prepareForResume(from url: URL, offset: UInt64) -> SourceEntry
 }
 
 extension TranscriptFileReader {
-    mutating func prepareForResume(from url: URL, offset: UInt64) {}
+    mutating func prepareForResume(from url: URL, offset: UInt64) -> SourceEntry {
+        SourceEntry()
+    }
 }
 
 /// Visits complete lines from the end of the bytes before `offset` back toward the start, stopping

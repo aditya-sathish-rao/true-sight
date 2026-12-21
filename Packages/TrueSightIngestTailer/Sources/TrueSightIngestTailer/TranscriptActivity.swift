@@ -81,9 +81,15 @@ struct TranscriptSignals {
                 RunOutcome(sessionID: state.sessionID, kind: outcome.kind, occurredAt: outcome.occurredAt ?? now))
         }
         if let outcomeDate = entry.outcome.map({ $0.occurredAt ?? now }) {
+            let newestEvidence = max(
+                state.lastActivityDate ?? .distantPast,
+                latest?.date ?? .distantPast
+            )
             if outcomeDate >= (latest?.date ?? .distantPast) { latest = nil }
-            if outcomeDate >= (state.question?.date ?? .distantPast) { state.question = nil }
-            clearPermissions(&state, through: outcomeDate)
+            if outcomeDate >= newestEvidence {
+                if outcomeDate >= (state.question?.date ?? .distantPast) { state.question = nil }
+                clearPermissions(&state, through: outcomeDate)
+            }
             state.lastActivityDate = max(state.lastActivityDate ?? outcomeDate, outcomeDate)
         }
         if let turn = entry.turn {

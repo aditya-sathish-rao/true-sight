@@ -109,10 +109,6 @@ struct AgentRecord: Equatable {
     }
 
     mutating func transition(to next: AgentPhase, at date: Date, resolvingWait: Bool = false) {
-        if phase == .waitingForYou, next == .waitingForYou {
-            if date >= phaseChangedAt { waitingOnPane = false }
-            return
-        }
         let resolvesWait: Bool = {
             guard resolvingWait, phase == .waitingForYou else { return false }
             switch next {

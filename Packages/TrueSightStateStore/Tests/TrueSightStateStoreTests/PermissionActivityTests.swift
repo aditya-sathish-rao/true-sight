@@ -166,6 +166,38 @@ struct PermissionActivityTests {
         #expect(agents.first { $0.id == "idle-session" }?.status == .idle(since: StoreFixture.date(10)))
     }
 
+    @Test func olderOutcomeAfterNewerWaitingDoesNotFlipPhase() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let store = StoreFixture.pipelines(clock: clock).store
+        await store.apply(.sessionAppeared(Self.session(kind: .opencode, at: 0)))
+        await store.apply(
+            .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(20))
+        )
+        await store.apply(
+            .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(25))
+        )
+        await store.apply(
+            .runOutcome(RunOutcome(sessionID: "session-a", kind: .failed, occurredAt: StoreFixture.date(22)))
+        )
+        let tree = await store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
+    }
+
+    @Test func olderTurnAfterNewerWaitingDoesNotTransientlyResumeWorking() async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let store = StoreFixture.pipelines(clock: clock).store
+        await store.apply(.sessionAppeared(StoreFixture.session(at: 0)))
+        await store.apply(
+            .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(20))
+        )
+        await store.apply(
+            .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(25))
+        )
+        await store.apply(.turnAppended(StoreFixture.turn(output: 5, at: 22)))
+        let tree = await store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
+    }
+
     @Test func idleSettlesAndOnlyWorkingStalls() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store

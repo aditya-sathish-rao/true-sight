@@ -55,7 +55,7 @@ struct PiSessionReader: TranscriptFileReader {
         self.pricing = pricing
     }
 
-    mutating func prepareForResume(from url: URL, offset: UInt64) {
+    mutating func prepareForResume(from url: URL, offset: UInt64) -> SourceEntry {
         var resumedModel: String?
         scanLinesBackward(from: url, before: offset) { line in
             guard let record = try? JSONDecoder().decode(PiSessionRecord.self, from: line) else {
@@ -70,6 +70,7 @@ struct PiSessionReader: TranscriptFileReader {
         if let resumedModel {
             model = resumedModel
         }
+        return SourceEntry()
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
