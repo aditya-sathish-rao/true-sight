@@ -6,6 +6,7 @@ import { SESSION_ID_PATTERN, type OpenCodeRecord } from "./normalize.ts"
 
 const NOFOLLOW = typeof constants.O_NOFOLLOW === "number" ? constants.O_NOFOLLOW : 0
 const SHARED_SEEN_KEY = Symbol.for("true-sight.opencode.seen-records")
+const SHARED_QUEUE_KEY = Symbol.for("true-sight.opencode.write-queues")
 
 function sharedSeenRecords(): Set<string> {
   const holder = globalThis as unknown as { [key: symbol]: Set<string> | undefined }
@@ -14,8 +15,19 @@ function sharedSeenRecords(): Set<string> {
   return seen
 }
 
+function sharedWriteQueues(): Map<string, Promise<void>> {
+  const holder = globalThis as unknown as { [key: symbol]: Map<string, Promise<void>> | undefined }
+  const queues = holder[SHARED_QUEUE_KEY] ?? new Map<string, Promise<void>>()
+  holder[SHARED_QUEUE_KEY] = queues
+  return queues
+}
+
 function recordKey(root: string, record: OpenCodeRecord): string {
   return JSON.stringify([root, record.sessionID, record.id])
+}
+
+function sessionQueueKey(root: string, sessionID: string): string {
+  return JSON.stringify([root, sessionID])
 }
 
 export function defaultRoot(): string {
@@ -75,33 +87,49 @@ export function createRecordWriter(options: RecordWriterOptions = {}): RecordWri
           return false
         }
 
-        const seen = sharedSeenRecords()
-        const key = recordKey(root, record)
-        if (seen.has(key)) return false
-        seen.add(key)
-        let written = false
+        const queues = sharedWriteQueues()
+        const session = sessionQueueKey(root, record.sessionID)
+        const previous = queues.get(session) ?? Promise.resolve()
+        const attempt = previous
+          .catch(() => {})
+          .then(async () => {
+            const seen = sharedSeenRecords()
+            const key = recordKey(root, record)
+            if (seen.has(key)) return false
+            seen.add(key)
+            let written = false
 
-        try {
-          await ensureDirectory(root)
-          const target = join(root, record.sessionID + ".jsonl")
-          await rejectSymlinkTarget(target)
+            try {
+              await ensureDirectory(root)
+              const target = join(root, record.sessionID + ".jsonl")
+              await rejectSymlinkTarget(target)
 
-          let handle
-          try {
-            handle = await open(
-              target,
-              constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | NOFOLLOW,
-              0o600,
-            )
-            await handle.writeFile(JSON.stringify(record) + "\n", "utf8")
-            written = true
-            return true
-          } finally {
-            if (handle) await handle.close().catch(() => {})
-          }
-        } finally {
-          if (!written) seen.delete(key)
-        }
+              let handle
+              try {
+                handle = await open(
+                  target,
+                  constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | NOFOLLOW,
+                  0o600,
+                )
+                await handle.writeFile(JSON.stringify(record) + "\n", "utf8")
+                written = true
+                return true
+              } finally {
+                if (handle) await handle.close().catch(() => {})
+              }
+            } finally {
+              if (!written) seen.delete(key)
+            }
+          })
+        const tail = attempt.then(
+          () => {},
+          () => {},
+        )
+        queues.set(session, tail)
+        void tail.finally(() => {
+          if (queues.get(session) === tail) queues.delete(session)
+        })
+        return await attempt
       } catch {
         return false
       }
