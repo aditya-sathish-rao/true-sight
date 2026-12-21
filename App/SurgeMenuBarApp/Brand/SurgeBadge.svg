@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <title>Surge badge</title>
-  <circle cx="512" cy="512" r="490" fill="#262627"/>
-  <g id="glyph">
-    <path d="M 112 512 Q 512 0 912 512 Q 512 1024 112 512 Z" fill="#A86BD6"/>
-    <circle cx="512" cy="512" r="176" fill="#262627"/>
-    <circle cx="512" cy="512" r="112" fill="#DFE301"/>
-  </g>
-</svg>

@@ -1,5 +1,5 @@
-PACKAGES := SurgeCore SurgeIngestTailer SurgeIngestProxy SurgeWallets SurgeUI SurgeStateStore
-FORMAT_PATHS := App/SurgeMenuBarApp Widget/SurgeWidget Widget/SurgeWidgetTests Widget/Package.swift Packages/*/Sources Packages/*/Tests Packages/*/Package.swift
+PACKAGES := TrueSightCore TrueSightIngestTailer TrueSightIngestProxy TrueSightWallets TrueSightUI TrueSightStateStore
+FORMAT_PATHS := App/TrueSightMenuBarApp Widget/TrueSightWidget Widget/TrueSightWidgetTests Widget/Package.swift Packages/*/Sources Packages/*/Tests Packages/*/Package.swift
 APP := build/Build/Products/Debug/True Sight.app
 
 .PHONY: project build run stop test lint format release

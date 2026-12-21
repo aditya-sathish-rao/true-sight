@@ -9,21 +9,21 @@ import PackageDescription
 // Keep the scratch path under build/. It is gitignored and outside the paths `make lint` walks;
 // the default Widget/.build would be picked up by that scan.
 //
-// The extension compiles the very same files from Widget/SurgeWidget/Logic.
+// The extension compiles the very same files from Widget/TrueSightWidget/Logic.
 let package = Package(
-    name: "SurgeWidgetLogic",
+    name: "TrueSightWidgetLogic",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../Packages/SurgeCore")],
+    dependencies: [.package(path: "../Packages/TrueSightCore")],
     targets: [
         .target(
-            name: "SurgeWidgetLogic",
-            dependencies: [.product(name: "SurgeCore", package: "SurgeCore")],
-            path: "SurgeWidget/Logic"
+            name: "TrueSightWidgetLogic",
+            dependencies: [.product(name: "TrueSightCore", package: "TrueSightCore")],
+            path: "TrueSightWidget/Logic"
         ),
         .testTarget(
-            name: "SurgeWidgetLogicTests",
-            dependencies: ["SurgeWidgetLogic"],
-            path: "SurgeWidgetTests"
+            name: "TrueSightWidgetLogicTests",
+            dependencies: ["TrueSightWidgetLogic"],
+            path: "TrueSightWidgetTests"
         ),
     ]
 )

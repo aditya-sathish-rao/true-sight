@@ -15,7 +15,7 @@ Run the whole system for real and check it against the PRD definition of done. B
 3. A stalled agent shows the hatched Fuse, symbol and word within one tick of crossing its threshold. No false positives from normal reasoning pauses (test with `deepseek-reasoner`).
 4. Today's spend and both balances update on their own. No manual refresh exists anywhere in the UI.
 5. Menu bar, popover, panel and the widget at all three sizes pass the accessibility floor: contrast, VoiceOver, Reduce Motion, Differentiate Without Color.
-6. No prompt or response content is written to disk. Inspect `~/Library/Application Support/Surge/` and the App Group container and confirm only the persisted fields exist.
+6. No prompt or response content is written to disk. Inspect `~/Library/Application Support/True Sight/` and the App Group container and confirm only the persisted fields exist.
 
 ## Also verify
 

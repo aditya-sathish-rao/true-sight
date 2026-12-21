@@ -6,11 +6,11 @@ Read: TRD sections 14 and 15 (Phase 5). Design file sections "Motion", "Accessib
 
 | Agent | Owns | Branch |
 | --- | --- | --- |
-| A | Popover and panel view files in `App/SurgeMenuBarApp/` | `feat/polish-popover` |
-| B | Widget view files in `Widget/SurgeWidget/` | `feat/polish-widget` |
-| C | Menu bar item files in `App/SurgeMenuBarApp/` | `feat/polish-menu-bar` |
+| A | Popover and panel view files in `App/TrueSightMenuBarApp/` | `feat/polish-popover` |
+| B | Widget view files in `Widget/TrueSightWidget/` | `feat/polish-widget` |
+| C | Menu bar item files in `App/TrueSightMenuBarApp/` | `feat/polish-menu-bar` |
 
-Do not edit the shared Fuse or row components in `SurgeUI`. Request changes from the one named owner of those components.
+Do not edit the shared Fuse or row components in `TrueSightUI`. Request changes from the one named owner of those components.
 
 ## Each agent covers
 

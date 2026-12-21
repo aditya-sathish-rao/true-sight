@@ -1,16 +1,16 @@
-# 08 - Desktop widget (SurgeWidget)
+# 08 - Desktop widget (TrueSightWidget)
 
-Phase 4B. Needs only `SurgeCore` and `SurgeUI`, and the frozen `SurgeSnapshot` shape. Can run in parallel with task 07 against a hand-written fixture snapshot. Owns only `Widget/SurgeWidget/`. Branch: `feat/widget`.
+Phase 4B. Needs only `TrueSightCore` and `TrueSightUI`, and the frozen `TrueSightSnapshot` shape. Can run in parallel with task 07 against a hand-written fixture snapshot. Owns only `Widget/TrueSightWidget/`. Branch: `feat/widget`.
 
 Read: PRD sections 7.3, 8. TRD sections 4, 6.2, 6.4. Design file section "Desktop widgets". Skill: the `widgetkit` skill.
 
 ## Goal
 
-Replace the placeholder in `Widget/SurgeWidget/SurgeWidget.swift` with the real widget. One widget kind, "Surge", in Small, Medium and Large.
+Replace the placeholder in `Widget/TrueSightWidget/TrueSightWidget.swift` with the real widget. One widget kind, "True Sight", in Small, Medium and Large.
 
 ## Key requirements
 
-- Only read the `SurgeSnapshot` file from the App Group container. No pipeline, no state store, **no networking of any kind**.
+- Only read the `TrueSightSnapshot` file from the App Group container. No pipeline, no state store, **no networking of any kind**.
 - Small: is anything wrong? One number (agents working) and four mini Fuses, or the name and state of the agent that needs you.
 - Medium: the four most urgent agents or sub-agents, one row each, plus account balances.
 - Large: the full agent tree for the workspace, a 7-day spend chart, and balances. More information, not a stretched Medium.

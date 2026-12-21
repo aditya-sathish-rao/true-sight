@@ -5,8 +5,8 @@
 #
 # Branch mapping:
 #   feat/<package>  Packages/<package>/** only (package names match case- and
-#                   separator-insensitively, so feat/surge-ingest-proxy maps to
-#                   Packages/SurgeIngestProxy)
+#                   separator-insensitively, so feat/true-sight-ingest-proxy maps to
+#                   Packages/TrueSightIngestProxy)
 #   app/*           App/** only
 #   widget/*        Widget/** only
 #   scaffold/*      exempt, no package boundary
@@ -15,7 +15,7 @@
 # docs/** fails for every branch.
 #
 # Files come from the remaining arguments, or from stdin when none are given:
-#   git diff --name-only origin/main...HEAD | check-pr-boundary.sh feat/surge-core
+#   git diff --name-only origin/main...HEAD | check-pr-boundary.sh feat/true-sight-core
 
 set -euo pipefail
 

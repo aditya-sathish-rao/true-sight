@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="App/SurgeMenuBarApp/Brand/AppIcon.svg?v=lookout" width="176" alt="True Sight’s violet eye with a lime pupil">
+  <img src="App/TrueSightMenuBarApp/Brand/AppIcon.svg?v=lookout" width="176" alt="True Sight’s violet eye with a lime pupil">
 </p>
 
 <h1 align="center">True Sight</h1>
@@ -145,7 +145,7 @@ pi           -> ~/.pi/agent/sessions/**/*.jsonl                      -> Pipeline
 Workers      -> 127.0.0.1:8899 (local proxy)                         -> Pipeline B (pass-through proxy) -> DeepSeek / OpenRouter
 Balance APIs <- poll every 60s (configured API keys only)            -> Pipeline C (wallet poller)
 
-Pipelines A, B, C -> SurgeStateStore (actor) -> menu bar and popover (live, in-process)
+Pipelines A, B, C -> TrueSightStateStore (actor) -> menu bar and popover (live, in-process)
                                              -> snapshot -> widget extension
 ```
 
@@ -158,16 +158,15 @@ Each package is a hard compile boundary with its own tests.
 
 | Package | Responsibility |
 | --- | --- |
-| `SurgeCore` | Domain models, design tokens, pricing table, formatting, cross-package protocols, sample fixtures |
-| `SurgeIngestTailer` | Incremental parsing of harness JSONL transcripts, sub-agent folder detection |
-| `SurgeIngestProxy` | Local pass-through HTTP proxy, usage extraction, process-to-workspace linking |
-| `SurgeWallets` | Balance polling for DeepSeek and OpenRouter accounts and named keys, retry and backoff |
-| `SurgeUI` | All shared SwiftUI views: the Fuse, agent rows, tabs, charts, balances card |
-| `SurgeStateStore` | The actor that merges all pipelines, detects stalls, sorts and totals |
-| `SurgeMenuBarApp` | App target: menu bar, settings, shortcut, notifications, snapshot writer |
-| `SurgeWidget` | Widget extension target, reads the snapshot only |
+| `TrueSightCore` | Domain models, design tokens, pricing table, formatting, cross-package protocols, sample fixtures |
+| `TrueSightIngestTailer` | Incremental parsing of harness JSONL transcripts, sub-agent folder detection |
+| `TrueSightIngestProxy` | Local pass-through HTTP proxy, usage extraction, process-to-workspace linking |
+| `TrueSightWallets` | Balance polling for DeepSeek and OpenRouter accounts and named keys, retry and backoff |
+| `TrueSightUI` | All shared SwiftUI views: the Fuse, agent rows, tabs, charts, balances card |
+| `TrueSightStateStore` | The actor that merges all pipelines, detects stalls, sorts and totals |
+| `TrueSightMenuBarApp` | App target: menu bar, settings, shortcut, notifications, snapshot writer |
+| `TrueSightWidget` | Widget extension target, reads the snapshot only |
 
-The Swift package and target names keep their historical `Surge` prefix for now. They are internal and do not appear in the app, widget or Cask.
 
 </details>
 
@@ -234,7 +233,7 @@ Run `make project` again. The bundle ID prefix is `TRUESIGHT_BUNDLE_ID_PREFIX` i
 
 ### Fonts
 
-The app and widget bundle the variable Geist Sans font (SIL Open Font License 1.1, from [vercel/geist-font](https://github.com/vercel/geist-font)) and Fira Code (SIL Open Font License 1.1, from [tonsky/FiraCode](https://github.com/tonsky/FiraCode)). Each licence text ships next to its font in `App/SurgeMenuBarApp/Fonts/` and `Widget/SurgeWidget/Fonts/`. The family names come from the `SurgeCore` design tokens, `SurgeTypography.sansFamilyName` and `SurgeTypography.monoFamilyName`.
+The app and widget bundle the variable Geist Sans font (SIL Open Font License 1.1, from [vercel/geist-font](https://github.com/vercel/geist-font)) and Fira Code (SIL Open Font License 1.1, from [tonsky/FiraCode](https://github.com/tonsky/FiraCode)). Each licence text ships next to its font in `App/TrueSightMenuBarApp/Fonts/` and `Widget/TrueSightWidget/Fonts/`. The family names come from the `TrueSightCore` design tokens, `TrueSightTypography.sansFamilyName` and `TrueSightTypography.monoFamilyName`.
 
 ### Tests and checks
 

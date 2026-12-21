@@ -8,34 +8,34 @@ configFiles:
   Debug: Config/Base.xcconfig
   Release: Config/Base.xcconfig
 packages:
-  SurgeCore: { path: Packages/SurgeCore }
-  SurgeIngestTailer: { path: Packages/SurgeIngestTailer }
-  SurgeIngestProxy: { path: Packages/SurgeIngestProxy }
-  SurgeWallets: { path: Packages/SurgeWallets }
-  SurgeUI: { path: Packages/SurgeUI }
-  SurgeStateStore: { path: Packages/SurgeStateStore }
+  TrueSightCore: { path: Packages/TrueSightCore }
+  TrueSightIngestTailer: { path: Packages/TrueSightIngestTailer }
+  TrueSightIngestProxy: { path: Packages/TrueSightIngestProxy }
+  TrueSightWallets: { path: Packages/TrueSightWallets }
+  TrueSightUI: { path: Packages/TrueSightUI }
+  TrueSightStateStore: { path: Packages/TrueSightStateStore }
 targets:
-  SurgeMenuBarApp:
+  TrueSightMenuBarApp:
     type: application
     platform: macOS
     sources:
-      - path: App/SurgeMenuBarApp
+      - path: App/TrueSightMenuBarApp
         excludes:
           - Brand
           - Fonts
-      - path: App/SurgeMenuBarApp/Fonts
+      - path: App/TrueSightMenuBarApp/Fonts
         type: folder
         buildPhase: resources
     dependencies:
-      - target: SurgeWidget
-      - package: SurgeCore
-      - package: SurgeIngestTailer
-      - package: SurgeIngestProxy
-      - package: SurgeWallets
-      - package: SurgeUI
-      - package: SurgeStateStore
+      - target: TrueSightWidget
+      - package: TrueSightCore
+      - package: TrueSightIngestTailer
+      - package: TrueSightIngestProxy
+      - package: TrueSightWallets
+      - package: TrueSightUI
+      - package: TrueSightStateStore
     info:
-      path: App/SurgeMenuBarApp/Info.plist
+      path: App/TrueSightMenuBarApp/Info.plist
       properties:
         CFBundleDisplayName: True Sight
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -48,28 +48,28 @@ targets:
             CFBundleURLSchemes:
               - truesight
     entitlements:
-      path: App/SurgeMenuBarApp/SurgeMenuBarApp.entitlements
+      path: App/TrueSightMenuBarApp/TrueSightMenuBarApp.entitlements
     settings:
       base:
         PRODUCT_NAME: True Sight
         PRODUCT_BUNDLE_IDENTIFIER: $(TRUESIGHT_BUNDLE_ID_PREFIX).truesight
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  SurgeWidget:
+  TrueSightWidget:
     type: app-extension
     platform: macOS
     sources:
-      - path: Widget/SurgeWidget
+      - path: Widget/TrueSightWidget
         excludes:
           - Fonts
-      - path: Widget/SurgeWidget/Fonts
+      - path: Widget/TrueSightWidget/Fonts
         type: folder
         buildPhase: resources
     dependencies:
-      - package: SurgeCore
-      - package: SurgeUI
+      - package: TrueSightCore
+      - package: TrueSightUI
     info:
-      path: Widget/SurgeWidget/Info.plist
+      path: Widget/TrueSightWidget/Info.plist
       properties:
         CFBundleDisplayName: True Sight
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -78,7 +78,7 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         ATSApplicationFontsPath: Fonts
     entitlements:
-      path: Widget/SurgeWidget/SurgeWidget.entitlements
+      path: Widget/TrueSightWidget/TrueSightWidget.entitlements
     settings:
       base:
         PRODUCT_NAME: TrueSightWidget
@@ -88,16 +88,16 @@ schemes:
   TrueSight:
     build:
       targets:
-        SurgeMenuBarApp: all
+        TrueSightMenuBarApp: all
     run:
       config: Debug
-      executable: SurgeMenuBarApp
+      executable: TrueSightMenuBarApp
     test:
       config: Debug
       targets:
-        - package: SurgeCore/SurgeCoreTests
-        - package: SurgeIngestTailer/SurgeIngestTailerTests
-        - package: SurgeIngestProxy/SurgeIngestProxyTests
-        - package: SurgeWallets/SurgeWalletsTests
-        - package: SurgeUI/SurgeUITests
-        - package: SurgeStateStore/SurgeStateStoreTests
+        - package: TrueSightCore/TrueSightCoreTests
+        - package: TrueSightIngestTailer/TrueSightIngestTailerTests
+        - package: TrueSightIngestProxy/TrueSightIngestProxyTests
+        - package: TrueSightWallets/TrueSightWalletsTests
+        - package: TrueSightUI/TrueSightUITests
+        - package: TrueSightStateStore/TrueSightStateStoreTests

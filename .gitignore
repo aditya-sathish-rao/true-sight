@@ -27,8 +27,8 @@ build/
 
 # Generated from project.yml by XcodeGen
 TrueSight.xcodeproj/
-App/SurgeMenuBarApp/Info.plist
-Widget/SurgeWidget/Info.plist
+App/TrueSightMenuBarApp/Info.plist
+Widget/TrueSightWidget/Info.plist
 
 # Personal signing settings
 Config/Local.xcconfig

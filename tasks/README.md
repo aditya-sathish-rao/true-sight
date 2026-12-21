@@ -6,16 +6,16 @@ One file per work stream, taken from the TRD build plan (section 15). Hand one f
 
 ```
 00 Scaffold follow-ups   (you, small, can run any time)
-01 SurgeCore contract    BLOCKING. Tag core-v1 when merged.
+01 TrueSightCore contract    BLOCKING. Tag core-v1 when merged.
         |
-        +-- 02 SurgeIngestTailer   \
-        +-- 03 SurgeIngestProxy     |  parallel, start after core-v1
-        +-- 04 SurgeWallets         |
-        +-- 05 SurgeUI             /
-        +-- 06 SurgeStateStore     can start once the three protocols in 01 are frozen
+        +-- 02 TrueSightIngestTailer   \
+        +-- 03 TrueSightIngestProxy     |  parallel, start after core-v1
+        +-- 04 TrueSightWallets         |
+        +-- 05 TrueSightUI             /
+        +-- 06 TrueSightStateStore     can start once the three protocols in 01 are frozen
                 |
                 +-- 07 Menu bar app   needs 06 + 05
-                +-- 08 Widget         needs only 01 + 05 and the SurgeSnapshot shape
+                +-- 08 Widget         needs only 01 + 05 and the TrueSightSnapshot shape
                         |
                         09 Polish (up to three agents)
                         10 Integration hardening and QA
