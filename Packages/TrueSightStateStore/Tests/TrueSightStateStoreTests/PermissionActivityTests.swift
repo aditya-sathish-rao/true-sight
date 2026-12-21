@@ -4,25 +4,25 @@ import TrueSightCore
 
 @testable import TrueSightStateStore
 
+private func makeSession(
+    kind: HarnessIdentity.Kind,
+    id: String = "session-a",
+    at offset: TimeInterval = 0
+) -> SessionDescriptor {
+    StoreFixture.session(
+        id,
+        harness: HarnessIdentity(kind: kind, sessionID: id, transport: .jsonl),
+        at: offset
+    )
+}
+
 @Suite("Harness permission and activity phases")
 struct PermissionActivityTests {
-    private static func session(
-        kind: HarnessIdentity.Kind,
-        id: String = "session-a",
-        at offset: TimeInterval = 0
-    ) -> SessionDescriptor {
-        StoreFixture.session(
-            id,
-            harness: HarnessIdentity(kind: kind, sessionID: id, transport: .jsonl),
-            at: offset
-        )
-    }
-
     @Test(arguments: [HarnessIdentity.Kind.opencode, .copilotCLI])
     func verifiedWorkAppearsWorkingWithoutAMeteredTurn(kind: HarnessIdentity.Kind) async {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store
-        await store.apply(.sessionAppeared(Self.session(kind: kind, at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: kind, at: 0)))
         await store.apply(
             .status(sessionID: "session-a", activity: .working, occurredAt: StoreFixture.date(1))
         )
@@ -39,7 +39,7 @@ struct PermissionActivityTests {
     func confirmedPermissionWaitsAndDuplicateStatusDoesNotRepublish(kind: HarnessIdentity.Kind) async {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store
-        await store.apply(.sessionAppeared(Self.session(kind: kind, at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: kind, at: 0)))
         await store.apply(
             .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(10))
         )
@@ -59,7 +59,7 @@ struct PermissionActivityTests {
     func laterUsageTurnNeverOverwritesWaiting(kind: HarnessIdentity.Kind) async {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store
-        await store.apply(.sessionAppeared(Self.session(kind: kind, at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: kind, at: 0)))
         await store.apply(
             .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(10))
         )
@@ -88,7 +88,7 @@ struct PermissionActivityTests {
     @Test func partialResolutionStaysWaitingAndLastResolutionStartsAFreshStallWindow() async {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store
-        await store.apply(.sessionAppeared(Self.session(kind: .opencode, at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: .opencode, at: 0)))
         await store.apply(
             .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(10))
         )
@@ -121,7 +121,7 @@ struct PermissionActivityTests {
     func usageTurnPreservesWaitingUntilSameTimestampResolution(kind: HarnessIdentity.Kind) async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store
-        await store.apply(.sessionAppeared(Self.session(kind: kind, at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: kind, at: 0)))
         await store.apply(
             .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(10))
         )
@@ -144,8 +144,8 @@ struct PermissionActivityTests {
     func sameTimestampResolutionLeavesWaiting(kind: HarnessIdentity.Kind) async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store
-        await store.apply(.sessionAppeared(Self.session(kind: kind, id: "working-session", at: 0)))
-        await store.apply(.sessionAppeared(Self.session(kind: kind, id: "idle-session", at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: kind, id: "working-session", at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: kind, id: "idle-session", at: 0)))
         await store.apply(
             .status(sessionID: "working-session", activity: .waitingForYou, occurredAt: StoreFixture.date(10))
         )
@@ -169,7 +169,7 @@ struct PermissionActivityTests {
     @Test func olderOutcomeAfterNewerWaitingDoesNotFlipPhase() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store
-        await store.apply(.sessionAppeared(Self.session(kind: .opencode, at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: .opencode, at: 0)))
         await store.apply(
             .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(20))
         )
@@ -201,9 +201,9 @@ struct PermissionActivityTests {
     @Test func idleSettlesAndOnlyWorkingStalls() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store
-        await store.apply(.sessionAppeared(Self.session(kind: .opencode, id: "idle-session", at: 0)))
-        await store.apply(.sessionAppeared(Self.session(kind: .opencode, id: "waiting-session", at: 0)))
-        await store.apply(.sessionAppeared(Self.session(kind: .opencode, id: "working-session", at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: .opencode, id: "idle-session", at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: .opencode, id: "waiting-session", at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: .opencode, id: "working-session", at: 0)))
         await store.apply(
             .status(sessionID: "idle-session", activity: .idle, occurredAt: StoreFixture.date(10))
         )
@@ -228,8 +228,8 @@ struct PermissionActivityTests {
     @Test func terminalFailureAndCancellationClearWaitingAndIgnoreOlderReplay() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store
-        await store.apply(.sessionAppeared(Self.session(kind: .opencode, id: "failed-session", at: 0)))
-        await store.apply(.sessionAppeared(Self.session(kind: .opencode, id: "cancelled-session", at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: .opencode, id: "failed-session", at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: .opencode, id: "cancelled-session", at: 0)))
         await store.apply(
             .status(sessionID: "failed-session", activity: .waitingForYou, occurredAt: StoreFixture.date(10))
         )
@@ -265,7 +265,7 @@ struct PermissionActivityTests {
 
     @Test func olderReplayNeverMovesNewerWaitingOrIdleBackwards() async {
         let store = StoreFixture.pipelines(clock: TestClock(StoreFixture.referenceDate)).store
-        await store.apply(.sessionAppeared(Self.session(kind: .opencode, at: 0)))
+        await store.apply(.sessionAppeared(makeSession(kind: .opencode, at: 0)))
         await store.apply(
             .status(sessionID: "session-a", activity: .idle, occurredAt: StoreFixture.date(30))
         )

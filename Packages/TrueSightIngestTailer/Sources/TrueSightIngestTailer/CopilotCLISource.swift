@@ -65,37 +65,10 @@ struct CopilotCLIReader: TranscriptFileReader {
             guard let event = try? JSONDecoder().decode(CopilotEvent.self, from: line) else {
                 return false
             }
-            switch event.type {
-            case "session.start", "session.resume":
-                if resumedWorkspace == nil,
-                    let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty
-                {
-                    resumedWorkspace = cwd
-                }
-                if resumedModel == nil,
-                    let selected = event.data?.selectedModel ?? event.data?.model, !selected.isEmpty
-                {
-                    resumedModel = selected
-                }
-                if resumedVersion == nil, let version = event.data?.copilotVersion, !version.isEmpty {
-                    resumedVersion = version
-                }
-            case "session.context_changed":
-                if resumedWorkspace == nil,
-                    let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty
-                {
-                    resumedWorkspace = cwd
-                }
-            case "session.model_change":
-                if resumedModel == nil,
-                    let next = event.data?.newModel ?? event.data?.model ?? event.data?.selectedModel,
-                    !next.isEmpty
-                {
-                    resumedModel = next
-                }
-            default:
-                break
-            }
+            let recovered = Self.recoveredResumeMetadata(from: event)
+            if resumedWorkspace == nil { resumedWorkspace = recovered.workspace }
+            if resumedModel == nil { resumedModel = recovered.model }
+            if resumedVersion == nil { resumedVersion = recovered.version }
             return resumedWorkspace != nil && resumedModel != nil && resumedVersion != nil
         }
         if let resumedWorkspace { workspace = resumedWorkspace }
@@ -107,6 +80,43 @@ struct CopilotCLIReader: TranscriptFileReader {
             harnessVersion: harnessVersion,
             modelName: model
         )
+    }
+
+    private struct ResumeMetadata {
+        let workspace: String?
+        let model: String?
+        let version: String?
+    }
+
+    private static func recoveredResumeMetadata(from event: CopilotEvent) -> ResumeMetadata {
+        let data = event.data
+        switch event.type {
+        case "session.start", "session.resume":
+            return ResumeMetadata(
+                workspace: nonEmpty(data?.cwdPath),
+                model: nonEmpty(data?.selectedModelName),
+                version: nonEmpty(data?.copilotVersion)
+            )
+        case "session.context_changed":
+            return ResumeMetadata(
+                workspace: nonEmpty(data?.cwdPath),
+                model: nil,
+                version: nil
+            )
+        case "session.model_change":
+            return ResumeMetadata(
+                workspace: nil,
+                model: nonEmpty(data?.nextModelName),
+                version: nil
+            )
+        default:
+            return ResumeMetadata(workspace: nil, model: nil, version: nil)
+        }
+    }
+
+    private static func nonEmpty(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        return value
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
@@ -132,38 +142,28 @@ struct CopilotCLIReader: TranscriptFileReader {
     private mutating func applyMetadata(from event: CopilotEvent, preservingRecovered: Bool) -> SourceEntry? {
         switch event.type {
         case "session.start", "session.resume":
-            if let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty,
-                !preservingRecovered || workspace == nil
-            {
-                workspace = cwd
-            }
-            if let selected = event.data?.selectedModel ?? event.data?.model, !selected.isEmpty,
-                !preservingRecovered || model == nil
-            {
-                model = selected
-            }
-            if let version = event.data?.copilotVersion, !version.isEmpty,
-                !preservingRecovered || harnessVersion == nil
-            {
-                harnessVersion = version
-            }
+            Self.adopt(event.data?.cwdPath, into: &workspace, preservingRecovered: preservingRecovered)
+            Self.adopt(event.data?.selectedModelName, into: &model, preservingRecovered: preservingRecovered)
+            Self.adopt(
+                event.data?.copilotVersion,
+                into: &harnessVersion,
+                preservingRecovered: preservingRecovered
+            )
             return SourceEntry(projectPath: workspace, harnessVersion: harnessVersion, modelName: model)
         case "session.context_changed":
-            if let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty,
-                !preservingRecovered || workspace == nil
-            {
-                workspace = cwd
-            }
+            Self.adopt(event.data?.cwdPath, into: &workspace, preservingRecovered: preservingRecovered)
             return SourceEntry(projectPath: workspace, modelName: model)
         case "session.model_change":
-            let next = event.data?.newModel ?? event.data?.model ?? event.data?.selectedModel
-            if let next, !next.isEmpty, !preservingRecovered || model == nil {
-                model = next
-            }
+            Self.adopt(event.data?.nextModelName, into: &model, preservingRecovered: preservingRecovered)
             return SourceEntry(projectPath: workspace, modelName: model)
         default:
             return nil
         }
+    }
+
+    private static func adopt(_ value: String?, into field: inout String?, preservingRecovered: Bool) {
+        guard let value, !value.isEmpty, !preservingRecovered || field == nil else { return }
+        field = value
     }
 
     private func marker(for event: CopilotEvent) -> ActivityMarker? {
@@ -228,6 +228,10 @@ private struct CopilotEvent: Decodable {
         let cwd, selectedModel, newModel, model, copilotVersion: String?
         let requestId, parentToolCallId, toolCallId: String?
         let usage: Usage?
+
+        var cwdPath: String? { context?.cwd ?? cwd }
+        var selectedModelName: String? { selectedModel ?? model }
+        var nextModelName: String? { newModel ?? model ?? selectedModel }
     }
 
     struct Context: Decodable {

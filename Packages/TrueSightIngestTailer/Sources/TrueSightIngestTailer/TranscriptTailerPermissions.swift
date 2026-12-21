@@ -10,50 +10,8 @@ extension TranscriptTailer {
         now: Date
     ) {
         guard let checkpoint = initialCheckpoints[file.path] else { return }
-        let hasExplicitWaitState =
-            checkpoint.pendingPermissionDates != nil
-            || checkpoint.candidatePermissionDates != nil
-            || checkpoint.pendingQuestion != nil
-            || checkpoint.lastActivityDate != nil
-        if hasExplicitWaitState {
-            if let dates = checkpoint.pendingPermissionDates {
-                for (id, date) in dates {
-                    state.pendingPermissions[id] = PendingPermission(date: date, model: nil)
-                }
-                if let latest = dates.values.max() {
-                    state.lastActivityDate = max(state.lastActivityDate ?? latest, latest)
-                }
-            }
-            if let candidates = checkpoint.candidatePermissionDates {
-                for (id, date) in candidates {
-                    state.candidatePermissions[id] = PermissionCandidate(
-                        requestedAt: date,
-                        model: nil,
-                        observedAt: now
-                    )
-                }
-                if let latest = candidates.values.max() {
-                    state.lastActivityDate = max(state.lastActivityDate ?? latest, latest)
-                }
-            }
-            if let pendingQuestion = checkpoint.pendingQuestion {
-                let marker: ActivityMarker =
-                    pendingQuestion.concurrent
-                    ? .concurrentQuestion
-                    : .question(pendingQuestion.requestID)
-                state.question = SourceActivity(
-                    marker: marker,
-                    date: pendingQuestion.date,
-                    model: pendingQuestion.model
-                )
-                state.lastActivityDate = max(
-                    state.lastActivityDate ?? pendingQuestion.date,
-                    pendingQuestion.date
-                )
-            }
-            if let watermark = checkpoint.lastActivityDate {
-                state.lastActivityDate = max(state.lastActivityDate ?? watermark, watermark)
-            }
+        if hasExplicitWaitState(checkpoint) {
+            restoreExplicitWaitState(from: checkpoint, into: &state, now: now)
             return
         }
         guard offset > 0 else { return }
@@ -65,6 +23,77 @@ extension TranscriptTailer {
         state.question = tracking.question
         let watermarks = [tracking.lastActivityDate, checkpoint.lastActivityDate].compactMap { $0 }
         state.lastActivityDate = watermarks.max()
+    }
+
+    private func hasExplicitWaitState(_ checkpoint: TailerCheckpoint) -> Bool {
+        checkpoint.pendingPermissionDates != nil
+            || checkpoint.candidatePermissionDates != nil
+            || checkpoint.pendingQuestion != nil
+            || checkpoint.lastActivityDate != nil
+    }
+
+    private func restoreExplicitWaitState(
+        from checkpoint: TailerCheckpoint,
+        into state: inout FileState,
+        now: Date
+    ) {
+        restorePendingPermissions(from: checkpoint, into: &state)
+        restoreCandidatePermissions(from: checkpoint, into: &state, now: now)
+        restorePendingQuestion(from: checkpoint, into: &state)
+        if let watermark = checkpoint.lastActivityDate {
+            state.lastActivityDate = max(state.lastActivityDate ?? watermark, watermark)
+        }
+    }
+
+    private func restorePendingPermissions(
+        from checkpoint: TailerCheckpoint,
+        into state: inout FileState
+    ) {
+        guard let dates = checkpoint.pendingPermissionDates else { return }
+        for (id, date) in dates {
+            state.pendingPermissions[id] = PendingPermission(date: date, model: nil)
+        }
+        if let latest = dates.values.max() {
+            state.lastActivityDate = max(state.lastActivityDate ?? latest, latest)
+        }
+    }
+
+    private func restoreCandidatePermissions(
+        from checkpoint: TailerCheckpoint,
+        into state: inout FileState,
+        now: Date
+    ) {
+        guard let candidates = checkpoint.candidatePermissionDates else { return }
+        for (id, date) in candidates {
+            state.candidatePermissions[id] = PermissionCandidate(
+                requestedAt: date,
+                model: nil,
+                observedAt: now
+            )
+        }
+        if let latest = candidates.values.max() {
+            state.lastActivityDate = max(state.lastActivityDate ?? latest, latest)
+        }
+    }
+
+    private func restorePendingQuestion(
+        from checkpoint: TailerCheckpoint,
+        into state: inout FileState
+    ) {
+        guard let pendingQuestion = checkpoint.pendingQuestion else { return }
+        let marker: ActivityMarker =
+            pendingQuestion.concurrent
+            ? .concurrentQuestion
+            : .question(pendingQuestion.requestID)
+        state.question = SourceActivity(
+            marker: marker,
+            date: pendingQuestion.date,
+            model: pendingQuestion.model
+        )
+        state.lastActivityDate = max(
+            state.lastActivityDate ?? pendingQuestion.date,
+            pendingQuestion.date
+        )
     }
 
     private func reconstructActivityState(

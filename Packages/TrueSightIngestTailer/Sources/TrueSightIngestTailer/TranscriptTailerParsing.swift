@@ -1,6 +1,11 @@
 import Foundation
 import TrueSightCore
 
+private struct DrainOutputs {
+    var turns: [TurnAppended] = []
+    var signals = TranscriptSignals()
+}
+
 extension TranscriptTailer {
     /// Parses complete lines and keeps the unterminated remainder for the next write.
     func drain(_ state: inout FileState, now: Date) {
@@ -15,24 +20,22 @@ extension TranscriptTailer {
         let batchNewestEvidence = entries.compactMap { entry in
             outcomeSupersedingDate(in: entry, now: now)
         }.max()
-        var turns: [TurnAppended] = []
-        var signals = TranscriptSignals()
+        var outputs = DrainOutputs()
         for entry in entries {
             process(
                 entry,
                 state: &state,
                 now: now,
                 batchNewestEvidence: batchNewestEvidence,
-                turns: &turns,
-                signals: &signals
+                outputs: &outputs
             )
         }
-        let endingReplay = state.replaying && !turns.isEmpty
-        for (index, turn) in turns.enumerated() {
-            let endsReplay = endingReplay && index == turns.count - 1
+        let endingReplay = state.replaying && !outputs.turns.isEmpty
+        for (index, turn) in outputs.turns.enumerated() {
+            let endsReplay = endingReplay && index == outputs.turns.count - 1
             sink.publish(.turnAppended(endsReplay ? turn.endingReplay() : turn))
         }
-        publish(signals, state: &state)
+        publish(outputs.signals, state: &state)
         if endingReplay {
             state.replaying = false
         }
@@ -59,12 +62,11 @@ extension TranscriptTailer {
         state: inout FileState,
         now: Date,
         batchNewestEvidence: Date?,
-        turns: inout [TurnAppended],
-        signals: inout TranscriptSignals
+        outputs: inout DrainOutputs
     ) {
         applyMetadata(from: entry, to: &state)
         if let eventID = entry.turn?.eventID, !state.seenEventIDs.insert(eventID).inserted { return }
-        signals.observe(entry, state: &state, now: now, batchNewestEvidence: batchNewestEvidence)
+        outputs.signals.observe(entry, state: &state, now: now, batchNewestEvidence: batchNewestEvidence)
         guard let turn = entry.turn else { return }
         let occurredAt = turn.occurredAt ?? now
         state.lastModelName = turn.model
@@ -84,7 +86,7 @@ extension TranscriptTailer {
                 isReplay: state.replaying
             )
         }
-        turns.append(
+        outputs.turns.append(
             makeTurn(
                 turn,
                 provider: entry.provider ?? (state.provider.isEmpty ? nil : state.provider),

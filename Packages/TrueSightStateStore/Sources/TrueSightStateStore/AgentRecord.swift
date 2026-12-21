@@ -116,8 +116,9 @@ struct AgentRecord: Equatable {
             default: return false
             }
         }()
-        guard date > phaseChangedAt
-            || (date == phaseChangedAt && (next.precedence > phase.precedence || resolvesWait))
+        guard
+            date > phaseChangedAt
+                || (date == phaseChangedAt && (next.precedence > phase.precedence || resolvesWait))
         else { return }
         phase = next
         phaseChangedAt = date

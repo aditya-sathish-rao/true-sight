@@ -1,6 +1,6 @@
 # Adding a Transcript Adapter
 
-This guide explains how to add a new coding harness (such as OpenCode, Gemini CLI, or Cursor) to `TrueSightIngestTailer`.
+This guide explains how to add a new coding harness (such as Gemini CLI or Cursor) to `TrueSightIngestTailer`.
 
 ## 1. Register the harness in `TrueSightCore`
 
@@ -13,6 +13,7 @@ public enum Kind: String, Codable, Sendable, Equatable, CaseIterable {
     case codex
     case antigravity
     case opencode
+    case copilotCLI = "copilot-cli"
     case geminiCLI = "gemini-cli" // new harness
     case generic
 ```
@@ -31,7 +32,7 @@ Open `Packages/TrueSightIngestTailer/Sources/TrueSightIngestTailer/TranscriptSou
 
 Create `Packages/TrueSightIngestTailer/Sources/TrueSightIngestTailer/<Name>Source.swift` with two types:
 
-- `<Name>Adapter: TranscriptSourceAdapter` - exposes `info: TranscriptSourceInfo`, `discover(now:)` (typically using `SourceScanner` and a `SourceLayout` helper), and `makeReader()`.
+- `<Name>Adapter: TranscriptSourceAdapter` - exposes `info: TranscriptSourceInfo`, `discover(now:)` (typically using `SourceScanner` and a `SourceLayout` helper), and `makeReader(sessionID:)`.
 - `<Name>Reader: TranscriptFileReader` - implements `mutating func ingest(line: Data, at date: Date) -> SourceEntry`.
 
 ### Strict privacy rule

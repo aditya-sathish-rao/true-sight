@@ -105,14 +105,10 @@ struct OpenCodeReader: TranscriptFileReader {
             record.sessionID == sessionID,
             let occurredAt = TranscriptTimestamp.parse(record.timestamp)
         else { return SourceEntry() }
-        if let value = record.workspace, !value.isEmpty,
-            !preservingRecovered || workspace == nil
-        {
+        if let value = record.workspace, !value.isEmpty, !preservingRecovered || workspace == nil {
             workspace = value
         }
-        if let value = record.model, !value.isEmpty,
-            !preservingRecovered || model == nil
-        {
+        if let value = record.model, !value.isEmpty, !preservingRecovered || model == nil {
             model = value
         }
         let currentModel = model
