@@ -4,13 +4,28 @@ import TrueSightCore
 extension TranscriptTailer {
     /// Parses complete lines and keeps the unterminated remainder for the next write.
     func drain(_ state: inout FileState, now: Date) {
-        var turns: [TurnAppended] = []
-        var signals = TranscriptSignals()
+        var entries: [SourceEntry] = []
         while let newline = state.pending.firstIndex(of: 0x0A) {
             let length = state.pending.distance(from: state.pending.startIndex, to: newline)
             let line = Data(state.pending.prefix(length))
             state.pending.removeFirst(length + 1)
-            process(line, state: &state, now: now, turns: &turns, signals: &signals)
+            guard !line.isEmpty else { continue }
+            entries.append(state.reader.ingest(line: line, at: now))
+        }
+        let batchNewestEvidence = entries.compactMap { entry in
+            outcomeSupersedingDate(in: entry, now: now)
+        }.max()
+        var turns: [TurnAppended] = []
+        var signals = TranscriptSignals()
+        for entry in entries {
+            process(
+                entry,
+                state: &state,
+                now: now,
+                batchNewestEvidence: batchNewestEvidence,
+                turns: &turns,
+                signals: &signals
+            )
         }
         let endingReplay = state.replaying && !turns.isEmpty
         for (index, turn) in turns.enumerated() {
@@ -23,18 +38,33 @@ extension TranscriptTailer {
         }
     }
 
+    private func outcomeSupersedingDate(in entry: SourceEntry, now: Date) -> Date? {
+        var dates: [Date] = []
+        if let turn = entry.turn {
+            dates.append(turn.occurredAt ?? now)
+        }
+        if let activity = entry.activity {
+            switch activity.marker {
+            case .permissionReplied, .result:
+                break
+            default:
+                dates.append(activity.date ?? now)
+            }
+        }
+        return dates.max()
+    }
+
     private func process(
-        _ line: Data,
+        _ entry: SourceEntry,
         state: inout FileState,
         now: Date,
+        batchNewestEvidence: Date?,
         turns: inout [TurnAppended],
         signals: inout TranscriptSignals
     ) {
-        guard !line.isEmpty else { return }
-        let entry = state.reader.ingest(line: line, at: now)
         applyMetadata(from: entry, to: &state)
         if let eventID = entry.turn?.eventID, !state.seenEventIDs.insert(eventID).inserted { return }
-        signals.observe(entry, state: &state, now: now)
+        signals.observe(entry, state: &state, now: now, batchNewestEvidence: batchNewestEvidence)
         guard let turn = entry.turn else { return }
         let occurredAt = turn.occurredAt ?? now
         state.lastModelName = turn.model

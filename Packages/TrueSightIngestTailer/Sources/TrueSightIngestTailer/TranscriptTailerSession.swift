@@ -59,7 +59,8 @@ extension TranscriptTailer {
                 offset: offset,
                 pendingPermissionDates: pending,
                 candidatePermissionDates: candidates,
-                pendingQuestion: question
+                pendingQuestion: question,
+                lastActivityDate: state.lastActivityDate
             )
         }
     }

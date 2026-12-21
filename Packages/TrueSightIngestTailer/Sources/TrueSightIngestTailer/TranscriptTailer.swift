@@ -219,7 +219,7 @@ public actor TranscriptTailer: SessionTailing {
             appearanceDirty: false,
             replaying: offset == 0
         )
-        if offset > 0 {
+        if initialCheckpoints[file.path] != nil {
             restoreActivityState(for: file, offset: offset, from: adapter, into: &state, now: now)
         }
         return state

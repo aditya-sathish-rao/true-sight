@@ -10,12 +10,18 @@ extension TranscriptTailer {
         now: Date
     ) {
         guard let checkpoint = initialCheckpoints[file.path] else { return }
-        if let dates = checkpoint.pendingPermissionDates {
-            for (id, date) in dates {
-                state.pendingPermissions[id] = PendingPermission(date: date, model: nil)
-            }
-            if let latest = dates.values.max() {
-                state.lastActivityDate = latest
+        let hasExplicitWaitState =
+            checkpoint.pendingPermissionDates != nil
+            || checkpoint.candidatePermissionDates != nil
+            || checkpoint.pendingQuestion != nil
+        if hasExplicitWaitState {
+            if let dates = checkpoint.pendingPermissionDates {
+                for (id, date) in dates {
+                    state.pendingPermissions[id] = PendingPermission(date: date, model: nil)
+                }
+                if let latest = dates.values.max() {
+                    state.lastActivityDate = max(state.lastActivityDate ?? latest, latest)
+                }
             }
             if let candidates = checkpoint.candidatePermissionDates {
                 for (id, date) in candidates {
@@ -24,6 +30,9 @@ extension TranscriptTailer {
                         model: nil,
                         observedAt: now
                     )
+                }
+                if let latest = candidates.values.max() {
+                    state.lastActivityDate = max(state.lastActivityDate ?? latest, latest)
                 }
             }
             if let pendingQuestion = checkpoint.pendingQuestion {
@@ -40,6 +49,9 @@ extension TranscriptTailer {
                     state.lastActivityDate ?? pendingQuestion.date,
                     pendingQuestion.date
                 )
+            }
+            if let watermark = checkpoint.lastActivityDate {
+                state.lastActivityDate = max(state.lastActivityDate ?? watermark, watermark)
             }
             return
         }

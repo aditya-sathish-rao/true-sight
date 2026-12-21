@@ -75,22 +75,27 @@ struct TranscriptSignals {
 
     var latest: Signal?
 
-    mutating func observe(_ entry: SourceEntry, state: inout FileState, now: Date) {
+    mutating func observe(
+        _ entry: SourceEntry,
+        state: inout FileState,
+        now: Date,
+        batchNewestEvidence: Date? = nil
+    ) {
         if let outcome = entry.outcome {
-            outcomes.append(
-                RunOutcome(sessionID: state.sessionID, kind: outcome.kind, occurredAt: outcome.occurredAt ?? now))
-        }
-        if let outcomeDate = entry.outcome.map({ $0.occurredAt ?? now }) {
+            let outcomeDate = outcome.occurredAt ?? now
             let newestEvidence = max(
                 state.lastActivityDate ?? .distantPast,
-                latest?.date ?? .distantPast
+                latest?.date ?? .distantPast,
+                batchNewestEvidence ?? .distantPast
             )
-            if outcomeDate >= (latest?.date ?? .distantPast) { latest = nil }
             if outcomeDate >= newestEvidence {
+                outcomes.append(
+                    RunOutcome(sessionID: state.sessionID, kind: outcome.kind, occurredAt: outcomeDate))
+                if outcomeDate >= (latest?.date ?? .distantPast) { latest = nil }
                 if outcomeDate >= (state.question?.date ?? .distantPast) { state.question = nil }
                 clearPermissions(&state, through: outcomeDate)
+                state.lastActivityDate = max(state.lastActivityDate ?? outcomeDate, outcomeDate)
             }
-            state.lastActivityDate = max(state.lastActivityDate ?? outcomeDate, outcomeDate)
         }
         if let turn = entry.turn {
             let evidence = turn.occurredAt ?? now

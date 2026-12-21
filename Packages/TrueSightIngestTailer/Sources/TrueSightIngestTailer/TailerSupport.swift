@@ -26,19 +26,23 @@ public struct TailerCheckpoint: Codable, Sendable, Equatable {
     public let candidatePermissionDates: [String: Date]?
     /// The unresolved question that was still waiting at this offset.
     public let pendingQuestion: PendingQuestion?
+    /// The newest activity evidence date applied before this offset.
+    public let lastActivityDate: Date?
 
     public init(
         path: String,
         offset: UInt64,
         pendingPermissionDates: [String: Date]? = nil,
         candidatePermissionDates: [String: Date]? = nil,
-        pendingQuestion: PendingQuestion? = nil
+        pendingQuestion: PendingQuestion? = nil,
+        lastActivityDate: Date? = nil
     ) {
         self.path = path
         self.offset = offset
         self.pendingPermissionDates = pendingPermissionDates
         self.candidatePermissionDates = candidatePermissionDates
         self.pendingQuestion = pendingQuestion
+        self.lastActivityDate = lastActivityDate
     }
 }
 
