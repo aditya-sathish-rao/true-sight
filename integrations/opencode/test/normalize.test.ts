@@ -140,7 +140,10 @@ test("maps verified status values and execution outcomes", () => {
     "idle",
   )
   assert.equal(normalize(event("u1", "session.usage.recorded", 7, { sessionID: "ses_status" })), null)
-  assert.equal(normalize(event("u2", "session.execution.succeeded", 8, { sessionID: "ses_status" })), null)
+  assert.equal(
+    normalize(event("u2", "session.execution.succeeded", 8, { sessionID: "ses_status" }))?.type,
+    "idle",
+  )
 })
 
 test("keeps workspaces and models separate per session and follows moves", () => {

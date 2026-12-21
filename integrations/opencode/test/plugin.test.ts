@@ -151,6 +151,13 @@ test("plugin subscribes to allowlisted native events and writes only allowlisted
         location: { directory: "/example/project" },
         data: { sessionID: "ses_123", ...sensitive },
       },
+      {
+        id: "e6",
+        created: t0 + 6000,
+        type: "session.execution.succeeded",
+        location: { directory: "/example/project" },
+        data: { sessionID: "ses_123", ...sensitive },
+      },
     ]
 
     const plugin = createTrueSightPlugin({ root })
@@ -162,6 +169,7 @@ test("plugin subscribes to allowlisted native events and writes only allowlisted
     const types = receivedOptions()?.types as string[]
     assert.equal(Array.isArray(types), true)
     assert.equal(types.includes("session.execution.started"), true)
+    assert.equal(types.includes("session.execution.succeeded"), true)
     assert.equal(types.includes("permission.asked"), true)
     assert.equal(types.includes("session.usage.updated"), true)
     assert.equal(types.includes("session.text.delta"), false)
@@ -182,6 +190,7 @@ test("plugin subscribes to allowlisted native events and writes only allowlisted
         ["e3", "permission.replied"],
         ["e4", "usage"],
         ["e5", "idle"],
+        ["e6", "idle"],
       ],
     )
     const allowedKeys = new Set([

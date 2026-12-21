@@ -5,6 +5,7 @@ export const SUPPORTED_EVENT_TYPES = [
   "session.model.selected",
   "session.moved",
   "session.execution.started",
+  "session.execution.succeeded",
   "session.status",
   "permission.asked",
   "permission.replied",
@@ -159,6 +160,7 @@ export function createNormalizer(options: NormalizerOptions = {}): Normalizer {
           return null
         }
         case "session.idle":
+        case "session.execution.succeeded":
           return {
             version: 1,
             id,

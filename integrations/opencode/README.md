@@ -56,11 +56,12 @@ Records are built from an explicit allowlist. The raw event is never spread or s
 | `permission.asked` | `permission.asked` | `sessionID`, `data.id` as `requestID`, workspace |
 | `permission.replied` | `permission.replied` | `sessionID`, `data.requestID`, workspace |
 | `session.idle` | `idle` | `sessionID`, workspace |
+| `session.execution.succeeded` | `idle` | `sessionID`, workspace |
 | `session.execution.failed` | `failed` | `sessionID`, workspace |
 | `session.execution.interrupted` | `cancelled` | `sessionID`, workspace |
 | `session.usage.updated` | `usage` | `sessionID`, workspace, current model, token deltas |
 
-`session.execution.succeeded` is deliberately not mapped to a terminal success state. Idle never implies Finished.
+`session.execution.succeeded` ends a successful turn and maps to `idle`, not `Finished`. Idle never implies Finished.
 
 The model string is the bare OpenCode `model.id` so it matches True Sight's pricing table keys. Workspace and model are remembered per session; workspace is repeated on every record so a resumed reader can recover it. Every record has `version: 1`, the native event ID as a stable `id`, `sessionID`, a UTC ISO 8601 `timestamp` derived from the event's epoch-millisecond `created` value, `type` and `workspace`.
 
@@ -90,6 +91,6 @@ The tests use synthetic SDK-shaped events, temporary directories and no third-pa
 
 ## Verification status and assumptions
 
-The live OpenCode harness and `@opencode/plugin` package were not installed on the development machine. The event names, payload shapes, timestamp units, status values, permission IDs and cumulative usage semantics were checked against the public OpenCode V2 documentation and OpenAPI schema and the OpenCode source at commit `313e864` (`@opencode/plugin` version 2.6.6). The plugin has not been exercised inside a running OpenCode process yet.
+The event names, payload shapes, timestamp units, status values, permission IDs and cumulative usage semantics were verified against OpenCode v2.6.6 (`@opencode/plugin` version 2.6.6) and exercised inside a running OpenCode v2.6.6 process.
 
-Current OpenCode source marks `session.status` and `session.idle` as compatibility events while the durable `session.execution.*` events carry the execution lifecycle. The plugin maps both families, so it tolerates either emission style. If a target OpenCode release omits `session.idle` and `session.status`, idle detection needs live verification against that release.
+OpenCode v2.6.6 marks `session.status` and `session.idle` as compatibility events and emits neither on a successful turn; it emits `session.execution.succeeded` instead. The plugin maps all three families, so idle detection works with either emission style.
