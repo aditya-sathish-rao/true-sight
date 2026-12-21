@@ -20,7 +20,12 @@ registerHooks({
 const { createTrueSightPlugin, default: defaultPlugin } = await import("../index.ts")
 const { createRecordWriter } = await import("../writer.ts")
 
-function fakeContext(events: unknown[], options: { failSubscribe?: boolean } = {}) {
+type EventStream = unknown[] | ((signal: AbortSignal) => AsyncIterable<unknown>)
+
+function fakeContext(
+  events: EventStream,
+  options: { failSubscribe?: boolean; directory?: string } = {},
+) {
   let receivedOptions: Record<string, unknown> | undefined
   let finished!: () => void
   const done = new Promise<void>((resolve) => {
@@ -28,14 +33,23 @@ function fakeContext(events: unknown[], options: { failSubscribe?: boolean } = {
   })
 
   const ctx = {
-    location: { directory: "/fallback/project" },
+    location: { directory: options.directory ?? "/fallback/project" },
     event: {
       subscribe(subscribeOptions: Record<string, unknown>) {
         receivedOptions = subscribeOptions
         if (options.failSubscribe) throw new Error("subscription failed")
         const signal = subscribeOptions.signal as AbortSignal
+        const stream: AsyncIterable<unknown> =
+          typeof events === "function"
+            ? events(signal)
+            : (async function* () {
+                for (const event of events) {
+                  if (signal.aborted) return
+                  yield event
+                }
+              })()
         return (async function* () {
-          for (const event of events) {
+          for await (const event of stream) {
             if (signal.aborted) return
             yield event
           }
@@ -250,6 +264,142 @@ test("two plugin instances loaded for different locations write each native even
     assert.deepEqual(
       records.map((record) => record.id),
       ["dupe_1", "dupe_2"],
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("plugin instances share workspace and model state by output root", async () => {
+  const root = await tempDir()
+  try {
+    const t0 = Date.UTC(2026, 11, 21, 9, 0, 0)
+    const sessionID = "ses_shared_workspace"
+    let firstProcessedCreated!: () => void
+    const createdProcessed = new Promise<void>((resolve) => {
+      firstProcessedCreated = resolve
+    })
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+    const createdEvent = {
+      id: "created_1",
+      created: t0,
+      type: "session.created",
+      location: { directory: "/example/project-a" },
+      data: {
+        sessionID,
+        model: { providerID: "p", id: "model-a" },
+        location: { directory: "/example/project-a" },
+      },
+    }
+    const workingEvent = {
+      id: "work_1",
+      created: t0 + 1000,
+      type: "session.execution.started",
+      data: { sessionID },
+    }
+
+    const first = createTrueSightPlugin({ root })
+    const firstContext = fakeContext(
+      async function* () {
+        yield createdEvent
+        firstProcessedCreated()
+        await firstGate
+        yield workingEvent
+      },
+      { directory: "/example/project-a" },
+    )
+    const firstCleanup = first.setup(firstContext.ctx)
+    await createdProcessed
+
+    const second = createTrueSightPlugin({ root })
+    const secondContext = fakeContext([workingEvent], { directory: "/example/project-b" })
+    const secondCleanup = second.setup(secondContext.ctx)
+    await secondContext.done
+    releaseFirst()
+    await firstContext.done
+    await firstCleanup()
+    await secondCleanup()
+
+    const raw = await readFile(join(root, `${sessionID}.jsonl`), "utf8")
+    const records = raw.trimEnd().split("\n").map((line) => JSON.parse(line))
+    assert.deepEqual(
+      records.map((record) => [record.id, record.workspace, record.model]),
+      [["work_1", "/example/project-a", "model-a"]],
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("plugin instances share usage baselines and normalize each event once by output root", async () => {
+  const root = await tempDir()
+  try {
+    const t0 = Date.UTC(2026, 11, 21, 9, 0, 0)
+    const sessionID = "ses_shared_usage"
+    const location = { directory: "/example/project-usage" }
+    const usage = (id: string, seconds: number, input: number, output: number, read: number) => ({
+      id,
+      created: t0 + seconds * 1000,
+      type: "session.usage.updated",
+      location,
+      data: {
+        sessionID,
+        tokens: { input, output, cache: { read } },
+      },
+    })
+    const u1 = usage("u1", 0, 1000, 100, 10)
+    const u2 = usage("u2", 1, 1500, 150, 20)
+    const u3 = usage("u3", 2, 1600, 160, 25)
+
+    let processedFirst!: () => void
+    const firstProcessed = new Promise<void>((resolve) => {
+      processedFirst = resolve
+    })
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+
+    const first = createTrueSightPlugin({ root })
+    const firstContext = fakeContext(
+      async function* () {
+        yield u1
+        processedFirst()
+        await firstGate
+        yield u2
+        yield u3
+      },
+      { directory: "/example/project-a" },
+    )
+    const firstCleanup = first.setup(firstContext.ctx)
+    await firstProcessed
+
+    const second = createTrueSightPlugin({ root })
+    const secondContext = fakeContext([u2, u1, u3], { directory: "/example/project-b" })
+    const secondCleanup = second.setup(secondContext.ctx)
+    await secondContext.done
+    releaseFirst()
+    await firstContext.done
+    await firstCleanup()
+    await secondCleanup()
+
+    const raw = await readFile(join(root, `${sessionID}.jsonl`), "utf8")
+    const records = raw.trimEnd().split("\n").map((line) => JSON.parse(line))
+    assert.deepEqual(
+      records.map((record) => [
+        record.id,
+        record.inputTokens,
+        record.outputTokens,
+        record.cacheReadTokens,
+      ]),
+      [
+        ["u1", 1000, 100, 10],
+        ["u2", 500, 50, 10],
+        ["u3", 100, 10, 5],
+      ],
     )
   } finally {
     await rm(root, { recursive: true, force: true })

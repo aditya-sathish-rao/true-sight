@@ -69,13 +69,13 @@ The model string is the bare OpenCode `model.id` so it matches True Sight's pric
 
 OpenCode's `session.usage.updated` event carries cumulative session counters, not a per-update delta. The plugin tracks the last cumulative input, output and cache-read counters per session and emits a `usage` record only for a positive increase. If any counter decreases, the plugin treats the event as the start of a new counter epoch: it resets the baseline to zero and emits the current cumulative totals, including any counters that increased in the same event. Token values are emitted only when they are non-negative integers. `reasoning` and `cache.write` are not part of the shared True Sight record format and are not written.
 
-The baseline is in memory for one plugin lifetime. After a plugin reload, the first usage event for a session is treated as a fresh baseline, so it may include totals accumulated before the reload.
+The baseline is shared in memory by all plugin instances loaded for the same output root. It lasts until every instance for that root has stopped; a later instance treats the first usage event for a session as a fresh baseline, so it may include totals accumulated before the reload.
 
 ## Safety
 
 - Session IDs must match `^[A-Za-z0-9_-]+$` before being used in a path. Other events are ignored.
 - Symlink output roots and symlink session files are rejected. Files are opened with `O_NOFOLLOW`, `O_APPEND` and mode `0600`.
-- Multiple plugin instances loaded in one OpenCode process coordinate by output root, session and event ID, so each native event is written once.
+- Multiple plugin instances loaded in one OpenCode process coordinate by output root: they share workspace, model and usage state, and each native event ID is normalized and written once per output root.
 - Invalid records, malformed events, failed subscriptions and filesystem errors are caught. Monitoring failures never throw into OpenCode, block its event loop or change its behaviour.
 - Only allowlisted metadata is read from events. Prompts, responses, tool arguments, secrets, permission messages, error messages, command output and resource lists are never copied into a record or logged.
 
