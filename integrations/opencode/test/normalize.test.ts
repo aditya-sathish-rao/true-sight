@@ -270,7 +270,18 @@ test("emits usage deltas from cumulative session counters", () => {
   assert.equal(second?.cacheReadTokens, 100)
   assert.equal(usage("u3", 1500, 400, 900), null)
 
-  assert.equal(usage("u4", 20, 10, 5), null)
+  assert.deepEqual(usage("u4", 20, 10, 5), {
+    version: 1,
+    id: "u4",
+    sessionID: "ses_usage",
+    timestamp: "2026-12-21T09:00:01.000Z",
+    type: "usage",
+    workspace: "/example/project",
+    model: "metered",
+    inputTokens: 20,
+    outputTokens: 10,
+    cacheReadTokens: 5,
+  })
   assert.deepEqual(usage("u5", 25, 12, 6), {
     version: 1,
     id: "u5",
@@ -281,6 +292,66 @@ test("emits usage deltas from cumulative session counters", () => {
     model: "metered",
     inputTokens: 5,
     outputTokens: 2,
+    cacheReadTokens: 1,
+  })
+  assert.deepEqual(usage("u6", 30, 2, 7), {
+    version: 1,
+    id: "u6",
+    sessionID: "ses_usage",
+    timestamp: "2026-12-21T09:00:01.000Z",
+    type: "usage",
+    workspace: "/example/project",
+    model: "metered",
+    inputTokens: 30,
+    outputTokens: 2,
+    cacheReadTokens: 7,
+  })
+  assert.deepEqual(usage("u7", 31, 3, 4), {
+    version: 1,
+    id: "u7",
+    sessionID: "ses_usage",
+    timestamp: "2026-12-21T09:00:01.000Z",
+    type: "usage",
+    workspace: "/example/project",
+    model: "metered",
+    inputTokens: 31,
+    outputTokens: 3,
+    cacheReadTokens: 4,
+  })
+  assert.deepEqual(usage("u8", 32, 4, 5), {
+    version: 1,
+    id: "u8",
+    sessionID: "ses_usage",
+    timestamp: "2026-12-21T09:00:01.000Z",
+    type: "usage",
+    workspace: "/example/project",
+    model: "metered",
+    inputTokens: 1,
+    outputTokens: 1,
+    cacheReadTokens: 1,
+  })
+  assert.deepEqual(usage("u9", 1, 5, 6), {
+    version: 1,
+    id: "u9",
+    sessionID: "ses_usage",
+    timestamp: "2026-12-21T09:00:01.000Z",
+    type: "usage",
+    workspace: "/example/project",
+    model: "metered",
+    inputTokens: 1,
+    outputTokens: 5,
+    cacheReadTokens: 6,
+  })
+  assert.deepEqual(usage("u10", 2, 6, 7), {
+    version: 1,
+    id: "u10",
+    sessionID: "ses_usage",
+    timestamp: "2026-12-21T09:00:01.000Z",
+    type: "usage",
+    workspace: "/example/project",
+    model: "metered",
+    inputTokens: 1,
+    outputTokens: 1,
     cacheReadTokens: 1,
   })
 

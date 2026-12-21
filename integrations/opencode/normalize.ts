@@ -221,13 +221,13 @@ export function createNormalizer(options: NormalizerOptions = {}): Normalizer {
 
           const previous = usageTotals.get(sessionID) ?? { input: 0, output: 0, cacheRead: 0 }
           usageTotals.set(sessionID, { input, output, cacheRead })
-          if (input < previous.input || output < previous.output || cacheRead < previous.cacheRead) {
-            return null
-          }
+          const reset =
+            input < previous.input || output < previous.output || cacheRead < previous.cacheRead
+          const baseline = reset ? { input: 0, output: 0, cacheRead: 0 } : previous
 
-          const inputTokens = input - previous.input
-          const outputTokens = output - previous.output
-          const cacheReadTokens = cacheRead - previous.cacheRead
+          const inputTokens = input - baseline.input
+          const outputTokens = output - baseline.output
+          const cacheReadTokens = cacheRead - baseline.cacheRead
           if (inputTokens === 0 && outputTokens === 0 && cacheReadTokens === 0) return null
 
           const record: OpenCodeRecord = {
