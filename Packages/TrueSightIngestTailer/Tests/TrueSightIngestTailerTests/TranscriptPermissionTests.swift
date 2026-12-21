@@ -9,6 +9,7 @@ private func openCodeLine(
     type: String,
     seconds: Double,
     sessionID: String = OpenCodeFixtures.sessionID,
+    workspace: String = OpenCodeFixtures.workspace,
     requestID: String? = nil,
     model: String? = nil,
     input: Int? = nil,
@@ -22,7 +23,7 @@ private func openCodeLine(
         "sessionID": sessionID,
         "timestamp": timestamp,
         "type": type,
-        "workspace": OpenCodeFixtures.workspace,
+        "workspace": workspace,
     ]
     if let requestID { record["requestID"] = requestID }
     if let model { record["model"] = model }
@@ -390,6 +391,40 @@ struct TranscriptPermissionTests {
         await second.refresh()
         let resolved = await secondRecorder.wait(forCount: 3)
         #expect(statusActivities(in: resolved).last == .working)
+        await second.shutdown()
+    }
+
+    @Test func checkpointResumeRecoversLatestOpenCodeModelAndWorkspace() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.openCodeSessionURL()
+        let opening =
+            try openCodeLine("e1", type: "working", seconds: 0, workspace: "/a", model: "A") + "\n"
+            + openCodeLine("e2", type: "working", seconds: 1, workspace: "/b", model: "B") + "\n"
+            + openCodeLine("e3", type: "permission.asked", seconds: 2, workspace: "/b", requestID: "p1") + "\n"
+        try fixture.append(opening, to: url)
+
+        let first = makeOpenCodeTailer(fixture)
+        let firstRecorder = EventRecorder(first.events())
+        await first.refresh()
+        _ = await firstRecorder.wait(forCount: 2)
+        let checkpoints = await first.checkpoints()
+        await first.shutdown()
+
+        let second = makeOpenCodeTailer(fixture, checkpoints: checkpoints)
+        let secondRecorder = EventRecorder(second.events())
+        await second.refresh()
+        let resumed = await secondRecorder.wait(forCount: 2)
+        let descriptor = try #require(appeared(in: resumed).first)
+        #expect(descriptor.projectPath == "/b")
+        #expect(descriptor.modelName == "B")
+        #expect(statusActivities(in: resumed) == [.waitingForYou])
+
+        try fixture.append(
+            try openCodeLine("e4", type: "usage", seconds: 3, workspace: "/b", input: 10) + "\n", to: url)
+        await second.refresh()
+        let withTurn = await secondRecorder.wait(forCount: 3)
+        #expect(turns(in: withTurn).last?.modelName == "B")
         await second.shutdown()
     }
 

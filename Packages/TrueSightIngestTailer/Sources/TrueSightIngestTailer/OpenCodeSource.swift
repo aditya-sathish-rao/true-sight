@@ -70,27 +70,61 @@ struct OpenCodeReader: TranscriptFileReader {
     let sessionID: String
     private var workspace: String?
     private var model: String?
+    private var resuming = false
+
+    mutating func prepareForResume(from url: URL, offset: UInt64) {
+        var resumedWorkspace: String?
+        var resumedModel: String?
+        scanLinesBackward(from: url, before: offset) { line in
+            guard let record = try? JSONDecoder().decode(OpenCodeRecord.self, from: line),
+                record.version == 1,
+                !record.id.isEmpty,
+                record.sessionID == sessionID
+            else { return false }
+            if resumedWorkspace == nil, let value = record.workspace, !value.isEmpty {
+                resumedWorkspace = value
+            }
+            if resumedModel == nil, let value = record.model, !value.isEmpty {
+                resumedModel = value
+            }
+            return resumedWorkspace != nil && resumedModel != nil
+        }
+        if let resumedWorkspace { workspace = resumedWorkspace }
+        if let resumedModel { model = resumedModel }
+        resuming = resumedWorkspace != nil || resumedModel != nil
+    }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
+        let preservingRecovered = resuming
+        resuming = false
         guard let record = try? JSONDecoder().decode(OpenCodeRecord.self, from: line),
             record.version == 1,
             !record.id.isEmpty,
             record.sessionID == sessionID,
             let occurredAt = TranscriptTimestamp.parse(record.timestamp)
         else { return SourceEntry() }
-        if let value = record.workspace, !value.isEmpty { workspace = value }
-        if let value = record.model, !value.isEmpty { model = value }
-        let entry = SourceEntry(projectPath: workspace)
+        if let value = record.workspace, !value.isEmpty,
+            !preservingRecovered || workspace == nil
+        {
+            workspace = value
+        }
+        if let value = record.model, !value.isEmpty,
+            !preservingRecovered || model == nil
+        {
+            model = value
+        }
         let currentModel = model
+        let entry = SourceEntry(projectPath: workspace, modelName: currentModel)
         if let marker = marker(for: record) {
             return entry.reporting(marker, at: occurredAt, model: currentModel)
         }
         if let turn = turn(from: record, at: occurredAt, model: currentModel) {
-            return SourceEntry(projectPath: workspace, turn: turn)
+            return SourceEntry(projectPath: workspace, turn: turn, modelName: currentModel)
         }
         if let kind = outcomeKind(for: record.type) {
             return SourceEntry(
                 projectPath: workspace,
+                modelName: currentModel,
                 outcome: SourceOutcome(kind: kind, occurredAt: occurredAt)
             )
         }

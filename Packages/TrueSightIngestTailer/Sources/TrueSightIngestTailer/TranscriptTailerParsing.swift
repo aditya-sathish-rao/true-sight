@@ -68,6 +68,7 @@ extension TranscriptTailer {
         if let projectPath = entry.projectPath { state.projectPath = projectPath }
         if let provider = entry.provider { state.provider = provider }
         if let version = entry.harnessVersion, state.harnessVersion == nil { state.harnessVersion = version }
+        if let modelName = entry.modelName { state.lastModelName = modelName }
         if let contextWindow = entry.modelContextWindow { state.modelContextWindow = contextWindow }
         if let nativeSession = entry.nativeSession, !nativeSession.value.isEmpty {
             state.nativeSession = nativeSession

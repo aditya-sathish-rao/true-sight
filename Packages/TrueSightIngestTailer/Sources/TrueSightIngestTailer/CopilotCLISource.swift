@@ -55,13 +55,65 @@ struct CopilotCLIReader: TranscriptFileReader {
     private var workspace: String?
     private var model: String?
     private var harnessVersion: String?
+    private var resuming = false
+
+    mutating func prepareForResume(from url: URL, offset: UInt64) {
+        var resumedWorkspace: String?
+        var resumedModel: String?
+        var resumedVersion: String?
+        scanLinesBackward(from: url, before: offset) { line in
+            guard let event = try? JSONDecoder().decode(CopilotEvent.self, from: line) else {
+                return false
+            }
+            switch event.type {
+            case "session.start", "session.resume":
+                if resumedWorkspace == nil,
+                    let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty
+                {
+                    resumedWorkspace = cwd
+                }
+                if resumedModel == nil,
+                    let selected = event.data?.selectedModel ?? event.data?.model, !selected.isEmpty
+                {
+                    resumedModel = selected
+                }
+                if resumedVersion == nil, let version = event.data?.copilotVersion, !version.isEmpty {
+                    resumedVersion = version
+                }
+            case "session.context_changed":
+                if resumedWorkspace == nil,
+                    let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty
+                {
+                    resumedWorkspace = cwd
+                }
+            case "session.model_change":
+                if resumedModel == nil,
+                    let next = event.data?.newModel ?? event.data?.model ?? event.data?.selectedModel,
+                    !next.isEmpty
+                {
+                    resumedModel = next
+                }
+            default:
+                break
+            }
+            return resumedWorkspace != nil && resumedModel != nil && resumedVersion != nil
+        }
+        if let resumedWorkspace { workspace = resumedWorkspace }
+        if let resumedModel { model = resumedModel }
+        if let resumedVersion { harnessVersion = resumedVersion }
+        resuming = resumedWorkspace != nil || resumedModel != nil || resumedVersion != nil
+    }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {
+        let preservingRecovered = resuming
+        resuming = false
         guard let event = try? JSONDecoder().decode(CopilotEvent.self, from: line) else {
             return SourceEntry()
         }
         let occurredAt = event.timestamp.flatMap(TranscriptTimestamp.parse) ?? date
-        if let metadata = applyMetadata(from: event) { return metadata }
+        if let metadata = applyMetadata(from: event, preservingRecovered: preservingRecovered) {
+            return metadata
+        }
         let entry = SourceEntry(projectPath: workspace)
         if let marker = marker(for: event) {
             return entry.reporting(marker, at: occurredAt, model: model)
@@ -72,27 +124,35 @@ struct CopilotCLIReader: TranscriptFileReader {
         return SourceEntry(projectPath: workspace, turn: turn)
     }
 
-    private mutating func applyMetadata(from event: CopilotEvent) -> SourceEntry? {
+    private mutating func applyMetadata(from event: CopilotEvent, preservingRecovered: Bool) -> SourceEntry? {
         switch event.type {
         case "session.start", "session.resume":
-            if let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty {
+            if let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty,
+                !preservingRecovered || workspace == nil
+            {
                 workspace = cwd
             }
-            if let selected = event.data?.selectedModel ?? event.data?.model, !selected.isEmpty {
+            if let selected = event.data?.selectedModel ?? event.data?.model, !selected.isEmpty,
+                !preservingRecovered || model == nil
+            {
                 model = selected
             }
-            if let version = event.data?.copilotVersion, !version.isEmpty {
+            if let version = event.data?.copilotVersion, !version.isEmpty,
+                !preservingRecovered || harnessVersion == nil
+            {
                 harnessVersion = version
             }
             return SourceEntry(projectPath: workspace, harnessVersion: harnessVersion, modelName: model)
         case "session.context_changed":
-            if let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty {
+            if let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty,
+                !preservingRecovered || workspace == nil
+            {
                 workspace = cwd
             }
             return SourceEntry(projectPath: workspace, modelName: model)
         case "session.model_change":
             let next = event.data?.newModel ?? event.data?.model ?? event.data?.selectedModel
-            if let next, !next.isEmpty {
+            if let next, !next.isEmpty, !preservingRecovered || model == nil {
                 model = next
             }
             return SourceEntry(projectPath: workspace, modelName: model)
