@@ -33,7 +33,7 @@ struct CodexAdapter: TranscriptSourceAdapter {
         SourceScanner(root: root, now: self.now, identity: SourceLayout.codex).discover()
     }
 
-    func makeReader() -> any TranscriptFileReader {
+    func makeReader(sessionID: String) -> any TranscriptFileReader {
         CodexReader(pricing: pricing)
     }
 }

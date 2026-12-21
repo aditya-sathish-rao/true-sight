@@ -33,7 +33,7 @@ struct ClaudeCodeAdapter: TranscriptSourceAdapter {
         SourceScanner(root: root, now: self.now, identity: SourceLayout.claudeCode).discover()
     }
 
-    func makeReader() -> any TranscriptFileReader {
+    func makeReader(sessionID: String) -> any TranscriptFileReader {
         ClaudeCodeReader(pricing: pricing)
     }
 }

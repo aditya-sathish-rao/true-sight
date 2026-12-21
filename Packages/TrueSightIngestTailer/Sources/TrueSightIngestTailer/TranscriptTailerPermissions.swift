@@ -9,15 +9,15 @@ extension TranscriptTailer {
         into state: inout FileState,
         now: Date
     ) {
-        let checkpoint = initialCheckpoints[file.path]
-        if let dates = checkpoint?.pendingPermissionDates {
+        guard let checkpoint = initialCheckpoints[file.path] else { return }
+        if let dates = checkpoint.pendingPermissionDates {
             for (id, date) in dates {
                 state.pendingPermissions[id] = PendingPermission(date: date, model: nil)
             }
             if let latest = dates.values.max() {
                 state.lastActivityDate = latest
             }
-            if let candidates = checkpoint?.candidatePermissionDates {
+            if let candidates = checkpoint.candidatePermissionDates {
                 for (id, date) in candidates {
                     state.candidatePermissions[id] = PermissionCandidate(
                         requestedAt: date,
@@ -44,7 +44,7 @@ extension TranscriptTailer {
         from adapter: any TranscriptSourceAdapter,
         now: Date
     ) -> FileState {
-        var reader = adapter.makeReader()
+        var reader = adapter.makeReader(sessionID: file.sessionID)
         var tracking = FileState(
             sourceKind: adapter.info.kind,
             provider: adapter.info.provider,
@@ -95,6 +95,23 @@ extension TranscriptTailer {
 }
 
 extension TranscriptTailer {
+    func publishRestoredWaits() {
+        for path in files.keys.sorted() {
+            guard let state = files[path], !state.appeared else { continue }
+            let pending = !state.pendingPermissions.isEmpty || state.question != nil
+            guard pending else { continue }
+            let dates = [
+                state.pendingPermissions.values.map(\.date).max(),
+                state.question?.date,
+                state.lastActivityDate,
+            ].compactMap { $0 }
+            guard let date = dates.max() else { continue }
+            let model =
+                state.pendingPermissions.values.compactMap(\.model).first ?? state.question?.model
+            publishWaitingIfNeeded(for: path, model: model, at: date)
+        }
+    }
+
     /// Promotes Copilot permission candidates that stayed unresolved past the grace window. Reading
     /// new bytes first means an automatic approval in the next batch never raises a wait.
     func confirmCandidatePermissions(now: Date) {
@@ -102,7 +119,6 @@ extension TranscriptTailer {
             guard var state = files[path] else { continue }
             let eligible = state.candidatePermissions.filter { _, candidate in
                 now.timeIntervalSince(candidate.observedAt) >= TailerDefaults.permissionCandidateGraceSeconds
-                    && candidate.requestedAt >= (state.lastActivityDate ?? .distantPast)
             }
             guard eligible.isEmpty == false else { continue }
             let wasWaiting = !state.pendingPermissions.isEmpty || state.question != nil

@@ -90,6 +90,7 @@ struct TranscriptSignals {
             let evidence = turn.occurredAt ?? now
             if evidence >= (latest?.date ?? .distantPast) { latest = nil }
             if evidence >= (state.question?.date ?? .distantPast) { state.question = nil }
+            state.lastActivityDate = max(state.lastActivityDate ?? evidence, evidence)
         }
         if let signal = entry.activity { observe(signal, state: &state, now: now) }
         if let turn = entry.turn, entry.outcome == nil, !state.pendingPermissions.isEmpty {
@@ -178,11 +179,15 @@ struct TranscriptSignals {
     ) {
         guard !id.isEmpty else { return }
         if let pending = state.pendingPermissions[id] {
-            guard date >= pending.date, date >= (state.lastActivityDate ?? .distantPast) else { return }
+            guard date >= pending.date else { return }
             state.pendingPermissions[id] = nil
             state.lastActivityDate = max(state.lastActivityDate ?? date, date)
             if state.pendingPermissions.isEmpty, state.question == nil {
-                latest = Signal(activity: .working, date: date, model: signal.model ?? pending.model)
+                latest = Signal(
+                    activity: .working,
+                    date: state.lastActivityDate ?? date,
+                    model: signal.model ?? pending.model
+                )
             }
             return
         }

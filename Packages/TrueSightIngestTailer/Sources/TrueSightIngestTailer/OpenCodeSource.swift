@@ -60,13 +60,14 @@ struct OpenCodeAdapter: TranscriptSourceAdapter {
         return found.sorted { $0.path < $1.path }
     }
 
-    func makeReader() -> any TranscriptFileReader {
-        OpenCodeReader()
+    func makeReader(sessionID: String) -> any TranscriptFileReader {
+        OpenCodeReader(sessionID: sessionID)
     }
 }
 
 /// One OpenCode plugin record at a time.
 struct OpenCodeReader: TranscriptFileReader {
+    let sessionID: String
     private var workspace: String?
     private var model: String?
 
@@ -74,7 +75,7 @@ struct OpenCodeReader: TranscriptFileReader {
         guard let record = try? JSONDecoder().decode(OpenCodeRecord.self, from: line),
             record.version == 1,
             !record.id.isEmpty,
-            !record.sessionID.isEmpty,
+            record.sessionID == sessionID,
             let occurredAt = TranscriptTimestamp.parse(record.timestamp)
         else { return SourceEntry() }
         if let value = record.workspace, !value.isEmpty { workspace = value }

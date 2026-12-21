@@ -149,6 +149,7 @@ public actor TranscriptTailer: SessionTailing {
             cancelWatcher(for: path)
         }
 
+        publishRestoredWaits()
         confirmCandidatePermissions(now: now)
         resolvePendingParents()
         endIdleSessions(now: now)
@@ -160,7 +161,7 @@ public actor TranscriptTailer: SessionTailing {
         from adapter: any TranscriptSourceAdapter,
         now: Date
     ) -> FileState {
-        var reader = adapter.makeReader()
+        var reader = adapter.makeReader(sessionID: file.sessionID)
         let offset = initialOffset(for: file, now: now)
         var projectPath: String?
         var provider = adapter.info.provider
@@ -337,7 +338,7 @@ extension TranscriptTailer {
         state.lastActivityDate = nil
         state.offset = 0
         state.pending = Data()
-        state.reader = adapter.makeReader()
+        state.reader = adapter.makeReader(sessionID: state.sessionID)
         state.countsFromStart = true
         if state.appeared {
             state.appearanceDirty = true

@@ -194,7 +194,7 @@ func scanLinesBackward(in handle: FileHandle, before offset: UInt64, visit: (Dat
 protocol TranscriptSourceAdapter: Sendable {
     var info: TranscriptSourceInfo { get }
     func discover(now: Date) -> [SourceFile]
-    func makeReader() -> any TranscriptFileReader
+    func makeReader(sessionID: String) -> any TranscriptFileReader
 }
 
 /// How a source turns a relative file path into a session identity.

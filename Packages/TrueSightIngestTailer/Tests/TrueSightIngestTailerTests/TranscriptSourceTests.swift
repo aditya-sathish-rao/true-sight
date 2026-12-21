@@ -29,7 +29,7 @@ private struct MetadataOnlyAdapter: TranscriptSourceAdapter {
         SourceScanner(root: root, now: { now }, identity: SourceLayout.pi).discover()
     }
 
-    func makeReader() -> any TranscriptFileReader {
+    func makeReader(sessionID: String) -> any TranscriptFileReader {
         MetadataOnlyReader()
     }
 }

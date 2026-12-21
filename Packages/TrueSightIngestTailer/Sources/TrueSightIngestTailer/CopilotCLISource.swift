@@ -45,7 +45,7 @@ struct CopilotCLIAdapter: TranscriptSourceAdapter {
         }
     }
 
-    func makeReader() -> any TranscriptFileReader {
+    func makeReader(sessionID: String) -> any TranscriptFileReader {
         CopilotCLIReader()
     }
 }

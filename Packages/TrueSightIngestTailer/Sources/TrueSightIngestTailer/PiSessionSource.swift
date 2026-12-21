@@ -37,7 +37,7 @@ struct PiSessionAdapter: TranscriptSourceAdapter {
         SourceScanner(root: root, now: self.now, identity: SourceLayout.pi).discover()
     }
 
-    func makeReader() -> any TranscriptFileReader {
+    func makeReader(sessionID: String) -> any TranscriptFileReader {
         PiSessionReader(pricing: pricing)
     }
 }
