@@ -1,0 +1,260 @@
+import assert from "node:assert/strict"
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
+import { registerHooks } from "node:module"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import test from "node:test"
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "@opencode/plugin") {
+      return {
+        url: "data:text/javascript,export const Plugin = { define: (definition) => definition }",
+        shortCircuit: true,
+      }
+    }
+    return nextResolve(specifier, context)
+  },
+})
+
+const { createTrueSightPlugin, default: defaultPlugin } = await import("../index.ts")
+const { createRecordWriter } = await import("../writer.ts")
+
+function fakeContext(events: unknown[], options: { failSubscribe?: boolean } = {}) {
+  let receivedOptions: Record<string, unknown> | undefined
+  let finished!: () => void
+  const done = new Promise<void>((resolve) => {
+    finished = resolve
+  })
+
+  const ctx = {
+    location: { directory: "/fallback/project" },
+    event: {
+      subscribe(subscribeOptions: Record<string, unknown>) {
+        receivedOptions = subscribeOptions
+        if (options.failSubscribe) throw new Error("subscription failed")
+        const signal = subscribeOptions.signal as AbortSignal
+        return (async function* () {
+          for (const event of events) {
+            if (signal.aborted) return
+            yield event
+          }
+          finished()
+        })()
+      },
+    },
+  }
+
+  return {
+    ctx,
+    done,
+    receivedOptions: () => receivedOptions,
+  }
+}
+
+async function tempDir(): Promise<string> {
+  return mkdtemp(join(tmpdir(), "true-sight-opencode-plugin-"))
+}
+
+test("default export is the true-sight V2 plugin", () => {
+  assert.equal(defaultPlugin.id, "true-sight")
+  assert.equal(typeof defaultPlugin.setup, "function")
+})
+
+test("plugin subscribes to allowlisted native events and writes only allowlisted JSONL", async () => {
+  const root = await tempDir()
+  try {
+    const secrets = [
+      "PROMPT_SECRET_MARKER",
+      "RESPONSE_SECRET_MARKER",
+      "TOOL_ARGS_SECRET_MARKER",
+      "COMMAND_OUTPUT_SECRET_MARKER",
+      "TOKEN_SECRET_MARKER",
+    ]
+    const sensitive = {
+      prompt: secrets[0],
+      response: secrets[1],
+      text: secrets[1],
+      arguments: secrets[2],
+      toolArgs: secrets[2],
+      output: secrets[3],
+      content: secrets[3],
+      command: "printenv",
+      apiKey: secrets[4],
+    }
+    const t0 = Date.UTC(2026, 11, 21, 9, 0, 0)
+    const events = [
+      {
+        id: "evt_created",
+        created: t0,
+        type: "session.created",
+        location: { directory: "/example/project" },
+        data: {
+          sessionID: "ses_123",
+          model: { providerID: "example", id: "example-model" },
+          location: { directory: "/example/project" },
+          title: secrets[0],
+        },
+      },
+      {
+        id: "e1",
+        created: t0,
+        type: "session.execution.started",
+        location: { directory: "/example/project" },
+        data: { sessionID: "ses_123", ...sensitive },
+        metadata: sensitive,
+      },
+      {
+        id: "e2",
+        created: t0 + 1000,
+        type: "permission.asked",
+        location: { directory: "/example/project" },
+        data: {
+          sessionID: "ses_123",
+          id: "p1",
+          action: "bash",
+          resources: ["/secret"],
+          message: secrets[0],
+          ...sensitive,
+        },
+      },
+      {
+        id: "e3",
+        created: t0 + 3000,
+        type: "permission.replied",
+        location: { directory: "/example/project" },
+        data: { sessionID: "ses_123", requestID: "p1", reply: "once", ...sensitive },
+      },
+      {
+        id: "e4",
+        created: t0 + 4000,
+        type: "session.usage.updated",
+        location: { directory: "/example/project" },
+        data: {
+          sessionID: "ses_123",
+          tokens: {
+            input: 1200,
+            output: 340,
+            reasoning: 9,
+            cache: { read: 800, write: 7 },
+            prompt: secrets[0],
+            command: secrets[3],
+          },
+          cost: 0.1,
+          ...sensitive,
+        },
+      },
+      {
+        id: "e5",
+        created: t0 + 5000,
+        type: "session.idle",
+        location: { directory: "/example/project" },
+        data: { sessionID: "ses_123", ...sensitive },
+      },
+    ]
+
+    const plugin = createTrueSightPlugin({ root })
+    assert.equal(plugin.id, "true-sight")
+    const { ctx, done, receivedOptions } = fakeContext(events)
+    assert.equal(typeof plugin.setup(ctx), "function")
+    await done
+
+    const types = receivedOptions()?.types as string[]
+    assert.equal(Array.isArray(types), true)
+    assert.equal(types.includes("session.execution.started"), true)
+    assert.equal(types.includes("permission.asked"), true)
+    assert.equal(types.includes("session.usage.updated"), true)
+    assert.equal(types.includes("session.text.delta"), false)
+    assert.equal(types.includes("session.tool.input.delta"), false)
+    assert.equal((receivedOptions()?.signal as AbortSignal).aborted, false)
+
+    const files = await readdir(root)
+    assert.deepEqual(files, ["ses_123.jsonl"])
+    const raw = await readFile(join(root, "ses_123.jsonl"), "utf8")
+    for (const secret of secrets) assert.equal(raw.includes(secret), false)
+
+    const records = raw.trimEnd().split("\n").map((line) => JSON.parse(line))
+    assert.deepEqual(
+      records.map((record) => [record.id, record.type]),
+      [
+        ["e1", "working"],
+        ["e2", "permission.asked"],
+        ["e3", "permission.replied"],
+        ["e4", "usage"],
+        ["e5", "idle"],
+      ],
+    )
+    const allowedKeys = new Set([
+      "version",
+      "id",
+      "sessionID",
+      "timestamp",
+      "type",
+      "workspace",
+      "model",
+      "requestID",
+      "inputTokens",
+      "outputTokens",
+      "cacheReadTokens",
+    ])
+    for (const record of records) {
+      for (const key of Object.keys(record)) assert.equal(allowedKeys.has(key), true)
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("plugin setup survives subscription and filesystem failures", async () => {
+  const base = await tempDir()
+  try {
+    const blockedParent = join(base, "file-parent")
+    await writeFile(blockedParent, "not a directory", "utf8")
+    const plugin = createTrueSightPlugin({ root: join(blockedParent, "child") })
+    const events = [
+      {
+        id: "e1",
+        created: Date.UTC(2026, 11, 21, 9, 0, 0),
+        type: "session.idle",
+        location: { directory: "/example/project" },
+        data: { sessionID: "ses_blocked" },
+      },
+    ]
+    const { ctx, done } = fakeContext(events)
+    const cleanup = plugin.setup(ctx)
+    await done
+    assert.equal(typeof cleanup, "function")
+    await cleanup()
+
+    const failing = createTrueSightPlugin({ root: join(base, "unused") })
+    const failedContext = fakeContext([], { failSubscribe: true })
+    const failedCleanup = failing.setup(failedContext.ctx)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    assert.equal(typeof failedCleanup, "function")
+    await failedCleanup()
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test("writer can append the shared fixture newline-delimited without rewriting earlier lines", async () => {
+  const root = await tempDir()
+  try {
+    const writer = createRecordWriter({ root })
+    const first = {
+      version: 1 as const,
+      id: "e1",
+      sessionID: "ses_123",
+      timestamp: "2026-12-21T09:00:00.000Z",
+      type: "idle" as const,
+      workspace: "/example/project",
+    }
+    const second = { ...first, id: "e2" }
+    assert.equal(await writer.write(first), true)
+    assert.equal(await writer.write(second), true)
+    const raw = await readFile(join(root, "ses_123.jsonl"), "utf8")
+    assert.equal(raw, JSON.stringify(first) + "\n" + JSON.stringify(second) + "\n")
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
