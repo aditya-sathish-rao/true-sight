@@ -58,30 +58,55 @@ Select an agent to jump to its session or project folder. Drag the popover away 
 
 ## Install
 
-True Sight requires **macOS 14 Sonoma or later**. Download the latest DMG from [Releases](https://github.com/aditya-sathish-rao/true-sight/releases), or [build from source](#build-from-source).
+True Sight requires **macOS 14 Sonoma or later**. True Sight is currently **ad-hoc signed and not notarized**, so macOS may block it on first launch. Every install path below explains how to approve it.
 
-When installing from the DMG, open it, drag **True Sight** to **Applications**, then launch it. Click the bolt in the menu bar to see your agents.
+### Install with the script
 
-True Sight is currently **ad-hoc signed and not notarized**. If you download the DMG directly, macOS may warn that the developer cannot be verified. Open **System Settings > Privacy & Security** and choose **Open Anyway**, or install with Homebrew below to avoid the warning.
+This downloads the release with curl, checks its SHA-256, and installs it to Applications:
 
-<details>
-<summary>Install with Homebrew</summary>
+```sh
+curl -fsSL https://raw.githubusercontent.com/aditya-sathish-rao/true-sight/main/scripts/install.sh | bash
+```
 
-Add the True Sight tap once.
+If you prefer not to pipe a script into bash, use the DMG or Homebrew below.
+
+### Install from the DMG
+
+Download the latest DMG from [Releases](https://github.com/aditya-sathish-rao/true-sight/releases), open it, drag **True Sight** to **Applications**, then launch it. Click the bolt in the menu bar to see your agents.
+
+On first launch macOS may say the developer cannot be verified. Open **System Settings > Privacy & Security** and choose **Open Anyway**, or remove the quarantine flag:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/True Sight.app"
+```
+
+### Install with Homebrew
+
+True Sight uses a personal tap because official Homebrew Cask does not accept unsigned casks. Add the tap once:
 
 ```sh
 brew tap aditya-sathish-rao/true-sight https://github.com/aditya-sathish-rao/true-sight.git
 ```
 
-Install True Sight.
+Recent Homebrew versions may require you to trust a third-party tap explicitly before installing:
 
 ```sh
-brew install true-sight
+brew trust --cask aditya-sathish-rao/true-sight/true-sight
+```
+
+Install True Sight:
+
+```sh
+brew install --cask true-sight
+```
+
+Homebrew quarantines casks, so macOS may still block True Sight on first launch. Approve it in **System Settings > Privacy & Security > Open Anyway**, or remove the flag:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/True Sight.app"
 ```
 
 Open **True Sight** from Applications. The cask token is `true-sight`.
-
-</details>
 
 ## Private by default
 
@@ -253,7 +278,7 @@ make format  # apply swift-format
 
 ### Release build
 
-`make release` builds a universal Release (Apple Silicon and Intel), signs `TrueSightWidget.appex` and `True Sight.app` with hardened runtime, wraps them in `build/TrueSight-<version>.dmg`, signs the DMG, notarizes and staples it, verifies Gatekeeper accepts it, and updates the [Homebrew cask](Casks/true-sight.rb) with the version and SHA-256. Publishing requires a Developer ID Application certificate in your Keychain and notarization credentials stored under a `notarytool` Keychain profile. Credentials stay on the Mac and are never written to the repo.
+`make release` builds a universal Release (Apple Silicon and Intel), signs `TrueSightWidget.appex` and `True Sight.app` with hardened runtime, wraps them in `build/TrueSight-<version>.dmg`, signs the DMG, notarizes and staples it, verifies Gatekeeper accepts it, and updates the [Homebrew cask](Casks/true-sight.rb) and install script with the version and SHA-256. Publishing requires a Developer ID Application certificate in your Keychain and notarization credentials stored under a `notarytool` Keychain profile. Credentials stay on the Mac and are never written to the repo.
 
 ```sh
 # One time: list the installed Developer ID identity.

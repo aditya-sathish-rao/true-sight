@@ -13,8 +13,11 @@ cask "true-sight" do
   app "True Sight.app"
 
   caveats <<~EOS
-    True Sight is currently ad-hoc signed and not notarized. If you install from the DMG
-    directly, macOS may require approval in System Settings > Privacy & Security.
+    True Sight is currently ad-hoc signed and not notarized. Homebrew quarantines casks,
+    so macOS may block it on first launch. Either open System Settings > Privacy & Security
+    and choose Open Anyway, or remove the quarantine flag:
+
+      xattr -dr com.apple.quarantine "/Applications/True Sight.app"
   EOS
 
   zap trash: [

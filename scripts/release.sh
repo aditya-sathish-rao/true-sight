@@ -202,6 +202,14 @@ if [[ "$PUBLISHABLE" == "1" ]]; then
       "$CASK_PATH"
     echo "==> Updated Casks/true-sight.rb for ${VERSION}"
   fi
+  INSTALLER_PATH="$ROOT_DIR/scripts/install.sh"
+  if [[ -f "$INSTALLER_PATH" ]]; then
+    sed -E -i '' \
+      -e "s/^VERSION=\".*\"/VERSION=\"${VERSION}\"/" \
+      -e "s/^SHA256=\".*\"/SHA256=\"${SHA256}\"/" \
+      "$INSTALLER_PATH"
+    echo "==> Updated scripts/install.sh for ${VERSION}"
+  fi
 fi
 
 echo ""
