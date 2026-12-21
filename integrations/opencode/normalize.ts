@@ -38,10 +38,6 @@ export interface OpenCodeRecord {
   cacheReadTokens?: number
 }
 
-export interface NormalizerOptions {
-  fallbackWorkspace?: string
-}
-
 export interface Normalizer {
   normalize(event: unknown, fallbackWorkspace?: string): OpenCodeRecord | null
   hasWorkspace(sessionID: string): boolean
@@ -83,11 +79,10 @@ function timestampOf(created: unknown): string | null {
   return date.toISOString()
 }
 
-export function createNormalizer(options: NormalizerOptions = {}): Normalizer {
+export function createNormalizer(): Normalizer {
   const workspaces = new Map<string, string>()
   const models = new Map<string, string>()
   const usageTotals = new Map<string, UsageTotals>()
-  const defaultFallbackWorkspace = nonEmptyString(options.fallbackWorkspace) ?? undefined
 
   return {
     hasWorkspace(sessionID) {
@@ -111,8 +106,7 @@ export function createNormalizer(options: NormalizerOptions = {}): Normalizer {
         directoryOf(data.location) ??
         directoryOf(event.location) ??
         workspaces.get(sessionID) ??
-        nonEmptyString(fallbackWorkspace) ??
-        defaultFallbackWorkspace
+        nonEmptyString(fallbackWorkspace)
       if (!workspace) return null
       workspaces.set(sessionID, workspace)
 

@@ -228,13 +228,16 @@ test("rejects invalid session IDs, timestamps, request IDs and locations", () =>
   assert.equal(normalize("session.idle"), null)
   assert.equal(normalize(event("no-data", "session.idle", 0, {})), null)
 
-  const fallback = createNormalizer({ fallbackWorkspace: "/fallback" })
-  const fallbackRecord = fallback.normalize({
-    id: "f1",
-    created: T0,
-    type: "session.execution.started",
-    data: { sessionID: "ses_fallback" },
-  })
+  const fallback = createNormalizer()
+  const fallbackRecord = fallback.normalize(
+    {
+      id: "f1",
+      created: T0,
+      type: "session.execution.started",
+      data: { sessionID: "ses_fallback" },
+    },
+    "/fallback",
+  )
   assert.equal(fallbackRecord?.workspace, "/fallback")
 })
 
