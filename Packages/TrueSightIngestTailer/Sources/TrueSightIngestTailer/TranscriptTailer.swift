@@ -276,6 +276,9 @@ extension TranscriptTailer {
                 var state = files[path],
                 state.appeared,
                 !state.ended,
+                state.pendingPermissions.isEmpty,
+                state.candidatePermissions.isEmpty,
+                state.question == nil,
                 now.timeIntervalSince(state.lastActivity) >= TailerDefaults.sessionEndedIdleSeconds
             else { continue }
             state.ended = true

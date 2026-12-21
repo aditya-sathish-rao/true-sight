@@ -14,6 +14,7 @@ extension TranscriptTailer {
             checkpoint.pendingPermissionDates != nil
             || checkpoint.candidatePermissionDates != nil
             || checkpoint.pendingQuestion != nil
+            || checkpoint.lastActivityDate != nil
         if hasExplicitWaitState {
             if let dates = checkpoint.pendingPermissionDates {
                 for (id, date) in dates {
@@ -62,7 +63,8 @@ extension TranscriptTailer {
         state.pendingPermissions = tracking.pendingPermissions
         state.candidatePermissions = tracking.candidatePermissions
         state.question = tracking.question
-        state.lastActivityDate = tracking.lastActivityDate
+        let watermarks = [tracking.lastActivityDate, checkpoint.lastActivityDate].compactMap { $0 }
+        state.lastActivityDate = watermarks.max()
     }
 
     private func reconstructActivityState(

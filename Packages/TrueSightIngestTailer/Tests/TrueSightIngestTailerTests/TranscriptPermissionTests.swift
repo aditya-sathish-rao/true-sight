@@ -636,6 +636,98 @@ struct TranscriptPermissionTests {
         await second.shutdown()
     }
 
+    @Test func resolvedWaitAndNewerTurnInSameBatchResumesWorking() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.openCodeSessionURL()
+        let tailer = makeOpenCodeTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+
+        try fixture.append(
+            try openCodeLine("e1", type: "working", seconds: 0, model: "example-model") + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 2)
+        try fixture.append(
+            try openCodeLine("e2", type: "permission.asked", seconds: 10, requestID: "p1") + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 3)
+
+        try fixture.append(
+            try openCodeLine("e3", type: "permission.replied", seconds: 12, requestID: "p1") + "\n"
+                + openCodeLine("e4", type: "usage", seconds: 13, model: "example-model", input: 10) + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        let events = await recorder.wait(forCount: 5)
+        #expect(statusActivities(in: events).last == .working)
+        let expectedDate = try #require(TranscriptTimestamp.parse("2026-12-21T09:00:13.000Z"))
+        guard case .status(_, .working, let occurredAt) = events.last else {
+            Issue.record("expected a working status after the resolved wait")
+            await tailer.shutdown()
+            return
+        }
+        #expect(occurredAt == expectedDate)
+        await tailer.shutdown()
+    }
+
+    @Test func endedSessionWithUnresolvedWaitStaysWaiting() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.openCodeSessionURL()
+        let tailer = makeOpenCodeTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+
+        try fixture.append(
+            try openCodeLine("e1", type: "working", seconds: 0, model: "example-model") + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 2)
+        try fixture.append(
+            try openCodeLine("e2", type: "permission.asked", seconds: 10, requestID: "p1") + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 3)
+
+        fixture.clock.advance(by: TailerDefaults.sessionEndedIdleSeconds + 1)
+        await tailer.refresh()
+        let afterIdle = await recorder.wait(forCount: 4, timeout: .milliseconds(120))
+        #expect(afterIdle.count == 3)
+        #expect(ended(in: afterIdle).isEmpty)
+
+        try fixture.append(
+            try openCodeLine("e3", type: "usage", seconds: 30, model: "example-model", input: 10) + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        let events = await recorder.wait(forCount: 5)
+        #expect(ended(in: events).isEmpty)
+        #expect(appeared(in: events).count == 1)
+        #expect(statusActivities(in: events).last == .waitingForYou)
+        await tailer.shutdown()
+    }
+
+    @Test func checkpointOnlyWatermarkPreservesNewerEvidence() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.openCodeSessionURL()
+        try fixture.append("\n", to: url)
+        let probe = makeOpenCodeTailer(fixture)
+        await probe.refresh()
+        let path = try #require(await probe.checkpoints().first?.path)
+        await probe.shutdown()
+
+        let watermark = try #require(TranscriptTimestamp.parse("2026-12-21T09:00:25.000Z"))
+        let checkpoint = TailerCheckpoint(path: path, offset: 0, lastActivityDate: watermark)
+        let tailer = makeOpenCodeTailer(fixture, checkpoints: [checkpoint])
+        let recorder = EventRecorder(tailer.events())
+        await tailer.refresh()
+        #expect(await tailer.checkpoints().first?.lastActivityDate == watermark)
+
+        try fixture.append(try openCodeLine("e1", type: "failed", seconds: 20) + "\n", to: url)
+        await tailer.refresh()
+        let events = await recorder.wait(forCount: 1, timeout: .milliseconds(120))
+        #expect(events.isEmpty)
+        await tailer.shutdown()
+    }
+
     @Test func checkpointRecoveryPreservesPendingQuestion() async throws {
         let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
         defer { fixture.remove() }

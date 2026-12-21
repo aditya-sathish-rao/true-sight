@@ -99,7 +99,13 @@ struct TranscriptSignals {
         }
         if let turn = entry.turn {
             let evidence = turn.occurredAt ?? now
-            if evidence >= (latest?.date ?? .distantPast) { latest = nil }
+            if let latestSignal = latest, evidence >= latestSignal.date {
+                if latestSignal.activity == .working {
+                    latest = Signal(activity: .working, date: evidence, model: turn.model)
+                } else {
+                    latest = nil
+                }
+            }
             if evidence >= (state.question?.date ?? .distantPast) { state.question = nil }
             state.lastActivityDate = max(state.lastActivityDate ?? evidence, evidence)
         }
