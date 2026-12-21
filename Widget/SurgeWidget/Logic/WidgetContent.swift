@@ -101,8 +101,8 @@ public enum WidgetHeader {
     public static let allWorkspaces = "all workspaces"
 
     public static func title(workspaceName: String?) -> String {
-        guard let workspaceName else { return "Surge · \(allWorkspaces)" }
-        return "Surge · \(workspaceName)"
+        guard let workspaceName else { return "True Sight · \(allWorkspaces)" }
+        return "True Sight · \(workspaceName)"
     }
 
     public static func attention(needing: Int) -> String {
@@ -148,10 +148,10 @@ public enum WidgetHeader {
     }
 }
 
-/// Clicking anywhere in the widget opens the panel. The shape is fixed with the app: `surge://panel`
+/// Clicking anywhere in the widget opens the panel. The shape is fixed with the app: `truesight://panel`
 /// with an optional workspace filter.
 public enum WidgetDeepLink {
-    public static let scheme = "surge"
+    public static let scheme = "truesight"
     public static let host = "panel"
 
     public static func panelURL(workspaceID: UUID?) -> URL {

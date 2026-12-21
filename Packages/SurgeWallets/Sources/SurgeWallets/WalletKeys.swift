@@ -55,9 +55,9 @@ public protocol WalletKeyStoring: WalletKeyProviding {
 
 /// Reads provider keys from generic-password items in the user's login Keychain.
 ///
-/// Surge never stores a key anywhere else, and the poller never logs one.
+/// True Sight never stores a key anywhere else, and the poller never logs one.
 public struct KeychainWalletKeys: WalletKeyStoring {
-    public static let defaultService = "com.surge.apikeys"
+    public static let defaultService = "com.adityarao.truesight.apikeys"
 
     private let service: String
 

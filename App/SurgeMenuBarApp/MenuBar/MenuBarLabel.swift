@@ -14,6 +14,7 @@ struct MenuBarLabel: View {
         Image(systemName: readout.symbolName)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(readout.accessibilityLabel)
+            .help("True Sight")
             // Nothing in the bar animates, the swap to the attention glyph included: it is an
             // instant swap, so no inherited animation may land on it.
             .transaction { $0.animation = nil }

@@ -28,14 +28,14 @@ struct MenuBarReadout: Equatable {
         SurgeFormatting.menuBarShowsSpend(agentCount: agentCount, spend: spend)
     }
 
-    /// "Surge. 5 agents, 2 need you. 4 dollars 67 spent today."
+    /// "True Sight. 5 agents, 2 need you. 4 dollars 67 spent today."
     ///
     /// One sentence for the app, what needs attention and what is running, then today's spend. The
     /// glyph carries no meaning of its own to VoiceOver, so everything the bar shows is in here.
     var accessibilityLabel: String {
         let run = SurgeFormatting.menuBarRunDescription(agentCount: agentCount, attentionCount: attentionCount)
         var sentences = [run, spendDescription].compactMap { $0 }
-        sentences.insert("Surge", at: 0)
+        sentences.insert("True Sight", at: 0)
         return sentences.joined(separator: ". ") + "."
     }
 

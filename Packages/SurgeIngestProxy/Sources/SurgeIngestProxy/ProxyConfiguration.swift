@@ -87,7 +87,7 @@ public enum ProxyUnavailableReason: Sendable, Equatable {
     public var reasonText: String {
         switch self {
         case .nonLocalBindAddress(let host):
-            "Surge only listens on 127.0.0.1, not \(host)."
+            "True Sight only listens on 127.0.0.1, not \(host)."
         case .portInUse(let port):
             "Port \(port) is already in use."
         case .bindFailed(let port):

@@ -18,7 +18,7 @@ struct BillingSettingsSection: View {
             }
             if !settings.quotaWindows.isEmpty {
                 caption(
-                    "A plan reports no dollar balance. Surge shows burn and headroom against this "
+                    "A plan reports no dollar balance. True Sight shows burn and headroom against this "
                         + "budget for one window, so the row never reads as an unavailable balance."
                 )
             }
@@ -35,7 +35,7 @@ struct BillingSettingsSection: View {
             bindingEditor
             caption(
                 "A binding wins over the model match. Otherwise exactly one account must match the "
-                    + "model id; when two do, Surge shows the harness's own figure and names no account."
+                    + "model id; when two do, True Sight shows the harness's own figure and names no account."
             )
         }
     }

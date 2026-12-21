@@ -1,11 +1,11 @@
-// Optional local signing overrides for Surge.
+// Optional local signing overrides for True Sight.
 // Copy this file to Config/Local.xcconfig (which is gitignored) to build
 // signed or release binaries with your own Apple Developer team.
 // Local unsigned development builds work without Config/Local.xcconfig.
 
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM = YOURTEAMID
-SURGE_BUNDLE_ID_PREFIX = com.yourteam
+TRUESIGHT_BUNDLE_ID_PREFIX = com.yourteam
 
 // Optional App Group identifier for sharing snapshots between the app and widget.
-// SURGE_APP_GROUP = group.$(SURGE_BUNDLE_ID_PREFIX).surge
+// TRUESIGHT_APP_GROUP = group.$(TRUESIGHT_BUNDLE_ID_PREFIX).truesight

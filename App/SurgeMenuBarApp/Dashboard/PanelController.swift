@@ -3,7 +3,7 @@ import SurgeCore
 import SurgeUI
 import SwiftUI
 
-/// The detached, floating panel titled "Surge" that the popover detaches into.
+/// The detached, floating panel titled "True Sight" that the popover detaches into.
 ///
 /// It hosts the same dashboard the popover shows, so the two surfaces never drift apart.
 @MainActor
@@ -66,7 +66,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        panel.title = "Surge"
+        panel.title = "True Sight"
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.delegate = self

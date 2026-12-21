@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="App/SurgeMenuBarApp/Brand/AppIcon.svg?v=lookout" width="176" alt="Surge’s violet eye with a lime pupil">
+  <img src="App/SurgeMenuBarApp/Brand/AppIcon.svg?v=lookout" width="176" alt="True Sight’s violet eye with a lime pupil">
 </p>
 
-<h1 align="center">Surge</h1>
+<h1 align="center">True Sight</h1>
 
 <p align="center">
   See which coding agents need you, right from your Mac’s menu bar.<br>
@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
-  <a href="#what-surge-shows">Features</a> ·
+  <a href="#what-true-sight-shows">Features</a> ·
   <a href="#private-by-default">Privacy</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#development">Development</a> ·
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/aditya-sathish-rao/surge/actions/workflows/ci.yml"><img src="https://github.com/aditya-sathish-rao/surge/actions/workflows/ci.yml/badge.svg?branch=main&event=push" alt="CI status"></a>
+  <a href="https://github.com/aditya-sathish-rao/true-sight/actions/workflows/ci.yml"><img src="https://github.com/aditya-sathish-rao/true-sight/actions/workflows/ci.yml/badge.svg?branch=main&event=push" alt="CI status"></a>
   <a href="#platform"><img src="https://img.shields.io/badge/macOS-14%2B-black" alt="macOS 14 or newer"></a>
   <a href="#platform"><img src="https://img.shields.io/badge/Swift-6-A86BD6" alt="Swift 6"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-03C37B" alt="License Apache 2.0"></a>
@@ -33,7 +33,7 @@
 
 > Status: in progress. The app, the widget and the six Swift packages are implemented and working. What remains is polish, end-to-end hardening and packaging. See [`tasks/`](tasks/).
 
-## What Surge shows
+## What True Sight shows
 
 When a coding agent asks a question, the menu bar bolt changes to a warning triangle. Click it to see which workspace needs you. Agents waiting for your answer appear above the ones still working.
 
@@ -43,7 +43,7 @@ When a coding agent asks a question, the menu bar bolt changes to a warning tria
 - **Desktop widget.** Choose Small for a quick status check, Medium for the most urgent agents or Large for the agent tree.
 - **Notifications.** Get an alert when an agent needs an answer or a prepaid balance runs out.
 
-Select an agent to jump to its session or project folder. Drag the popover away from the menu bar to keep it open as a floating panel. Surge is read-only. Answer questions in the original session.
+Select an agent to jump to its session or project folder. Drag the popover away from the menu bar to keep it open as a floating panel. True Sight is read-only. Answer questions in the original session.
 
 <details>
 <summary>See a single agent and a filtered workspace</summary>
@@ -58,34 +58,34 @@ Select an agent to jump to its session or project folder. Drag the popover away 
 
 ## Install
 
-Surge requires **macOS 14 Sonoma or later**. The first Mac download is still in development. Check [Releases](https://github.com/aditya-sathish-rao/surge/releases) for availability or [build from source](#build-from-source) today.
+True Sight requires **macOS 14 Sonoma or later**. The first Mac download is still in development. Check [Releases](https://github.com/aditya-sathish-rao/true-sight/releases) for availability or [build from source](#build-from-source) today.
 
-When the DMG is available, open it, drag **Surge** to **Applications**, then launch it. Click the bolt in the menu bar to see your agents.
+When the DMG is available, open it, drag **True Sight** to **Applications**, then launch it. Click the bolt in the menu bar to see your agents.
 
 <details>
 <summary>Install with Homebrew after the first release</summary>
 
-Add the Surge tap once.
+Add the True Sight tap once.
 
 ```sh
-brew tap aditya-sathish-rao/surge https://github.com/aditya-sathish-rao/surge.git
+brew tap aditya-sathish-rao/true-sight https://github.com/aditya-sathish-rao/true-sight.git
 ```
 
-Install Surge.
+Install True Sight.
 
 ```sh
-brew install surge-widget
+brew install true-sight
 ```
 
-Open **Surge Widget** from Applications. Homebrew uses this name to avoid a conflict with the [Surge network utility](https://formulae.brew.sh/cask/surge).
+Open **True Sight** from Applications. The cask token is `true-sight`.
 
 </details>
 
 ## Private by default
 
-Surge reads session metadata on your Mac. It stores provider keys in the macOS Keychain. The optional proxy listens only on `127.0.0.1` and forwards requests to the configured provider.
+True Sight reads session metadata on your Mac. It stores provider keys in the macOS Keychain. The optional proxy listens only on `127.0.0.1` and forwards requests to the configured provider.
 
-| What Surge reads | What Surge never reads |
+| What True Sight reads | What True Sight never reads |
 | --- | --- |
 | Token counts (input, output, cache hit/miss) | Prompt text or system instructions |
 | Model IDs, timestamps, and harness versions | Assistant responses or reasoning traces |
@@ -94,20 +94,20 @@ Surge reads session metadata on your Mac. It stores provider keys in the macOS K
 
 ## How it works
 
-Surge combines local session updates, optional proxy usage and provider balances in one state store. The menu bar and popover update live. The widget reads a local snapshot on macOS’s refresh schedule.
+True Sight combines local session updates, optional proxy usage and provider balances in one state store. The menu bar and popover update live. The widget reads a local snapshot on macOS’s refresh schedule.
 
 <details>
-<summary>Agent states and how Surge detects them</summary>
+<summary>Agent states and how True Sight detects them</summary>
 
 ### Agents and harnesses
 
 - **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity and pi, including sub-agent trees.
-- **Structured question detection**: Surge reads calls such as `AskUserQuestion`, `request_user_input`, `ask_question` and `ask_user_question`. A matching reply or newer activity clears the wait. A verified Herdr pane can also report a blocked prompt. A missing pane retires a wait raised by Herdr. A failed poll leaves the state unchanged.
+- **Structured question detection**: True Sight reads calls such as `AskUserQuestion`, `request_user_input`, `ask_question` and `ask_user_question`. A matching reply or newer activity clears the wait. A verified Herdr pane can also report a blocked prompt. A missing pane retires a wait raised by Herdr. A failed poll leaves the state unchanged.
 - **Confirmed outcomes**: Codex `task_complete` and Claude Code `result` with subtype `success` confirm completion. Explicit outcomes are preserved even when token usage is missing. Replayed events cannot overwrite confirmed outcomes. Resuming work starts a fresh stall window without adding tokens.
 - **Direct session navigation**: every row offers the most precise verified destination: a Codex Desktop thread by `codex://threads/<thread-id>`, a unique Herdr pane matched by its native `agent_session` reference, a verified parent session, a known running host app, then the project folder. A folder, pane title or provider alone never identifies a session.
 - **Provider-independent rules**: these rules work independently of the underlying AI provider, including DeepSeek and OpenRouter.
 
-Ordinary pi stops, Antigravity planner responses without tool calls and Claude Code turn endings settle to Idle. A proxy-only request supplies usage, so Surge cannot infer a permission prompt or successful assignment from it. A question written only as prose is invisible to Surge. pi and Antigravity still lack a reliable assignment-success signal in their existing transcripts, so ordinary turn endings remain Idle.
+Ordinary pi stops, Antigravity planner responses without tool calls and Claude Code turn endings settle to Idle. A proxy-only request supplies usage, so True Sight cannot infer a permission prompt or successful assignment from it. A question written only as prose is invisible to True Sight. pi and Antigravity still lack a reliable assignment-success signal in their existing transcripts, so ordinary turn endings remain Idle.
 
 ### Agent states
 
@@ -150,7 +150,7 @@ Pipelines A, B, C -> SurgeStateStore (actor) -> menu bar and popover (live, in-p
 ```
 
 - Menu bar and popover are fully live. They observe the state store directly, with no polling.
-- The widget is a separate process with a system refresh budget. It only reads a small snapshot file the app writes to `~/Library/Application Support/Surge/snapshot.json`; once a signed build has the App Group entitlement the same file moves to the App Group container. Snapshot writes are debounced to every 5 seconds and widget reloads to at most once a minute. Running timers such as "Possibly stalled 3m 14s" tick on their own, and the widget says "Updated 2 min ago" when data is more than 5 minutes old.
+- The widget is a separate process with a system refresh budget. It only reads a small snapshot file the app writes to `~/Library/Application Support/True Sight/snapshot.json`; once a signed build has the App Group entitlement the same file moves to the App Group container. Snapshot writes are debounced to every 5 seconds and widget reloads to at most once a minute. Running timers such as "Possibly stalled 3m 14s" tick on their own, and the widget says "Updated 2 min ago" when data is more than 5 minutes old.
 
 ### Swift packages
 
@@ -167,11 +167,13 @@ Each package is a hard compile boundary with its own tests.
 | `SurgeMenuBarApp` | App target: menu bar, settings, shortcut, notifications, snapshot writer |
 | `SurgeWidget` | Widget extension target, reads the snapshot only |
 
+The Swift package and target names keep their historical `Surge` prefix for now. They are internal and do not appear in the app, widget or Cask.
+
 </details>
 
 ## Platform
 
-Surge runs on **macOS 14 Sonoma or later** and uses Swift 6 and SwiftUI. It is distributed outside the Mac App Store because it needs direct access to local harness directories (such as `~/.claude`) and the local process table, which the App Sandbox does not allow.
+True Sight runs on **macOS 14 Sonoma or later** and uses Swift 6 and SwiftUI. It is distributed outside the Mac App Store because it needs direct access to local harness directories (such as `~/.claude`) and the local process table, which the App Sandbox does not allow.
 
 ## Development
 
@@ -180,8 +182,8 @@ Surge runs on **macOS 14 Sonoma or later** and uses Swift 6 and SwiftUI. It is d
 On macOS 14 or later, install Xcode and [Homebrew](https://brew.sh/). XcodeGen generates the project for local builds.
 
 ```sh
-git clone https://github.com/aditya-sathish-rao/surge.git
-cd surge
+git clone https://github.com/aditya-sathish-rao/true-sight.git
+cd true-sight
 brew install xcodegen
 make run
 ```
@@ -209,16 +211,16 @@ The Xcode project is generated from `project.yml` and is not committed. No simul
 From the terminal:
 
 ```sh
-make run     # generate the project, build, and launch Surge
+make run     # generate the project, build, and launch True Sight
 make stop    # quit it
 ```
 
-The app has no Dock icon. Look for the bolt in the menu bar and click it to open the popover. It keeps running until you choose Quit Surge in the popover or run `make stop`.
+The app has no Dock icon. Look for the bolt in the menu bar and click it to open the popover. It keeps running until you choose Quit True Sight in the popover or run `make stop`.
 
 From Xcode:
 
-1. Run `make project`, then open `Surge.xcodeproj`.
-2. Pick the `Surge` scheme and the `My Mac` destination, then press Run (Cmd+R).
+1. Run `make project`, then open `TrueSight.xcodeproj`.
+2. Pick the `TrueSight` scheme and the `My Mac` destination, then press Run (Cmd+R).
 3. Stopping the run in Xcode quits the app. To keep it running without Xcode open, use `make run`.
 
 Signing defaults to "Sign to Run Locally", which is enough to run the menu bar app and see the widget in the widget gallery. Local development stays unsigned until the MVP. When you are ready for a signed build, add your Apple ID in Xcode (Settings, Accounts), then create `Config/Local.xcconfig` (not committed) with:
@@ -228,7 +230,7 @@ CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM = YOURTEAMID
 ```
 
-Run `make project` again. The bundle ID prefix is `SURGE_BUNDLE_ID_PREFIX` in `Config/Base.xcconfig`. To add the widget, right-click the desktop, choose Edit Widgets, and add Surge.
+Run `make project` again. The bundle ID prefix is `TRUESIGHT_BUNDLE_ID_PREFIX` in `Config/Base.xcconfig`. To add the widget, right-click the desktop, choose Edit Widgets, and add True Sight.
 
 ### Fonts
 
@@ -250,22 +252,22 @@ make format  # apply swift-format
 
 ### Release build
 
-`make release` builds a universal Release (Apple Silicon and Intel), signs `SurgeWidget.appex` and `Surge.app` with hardened runtime, wraps them in `build/Surge-<version>.dmg`, signs the DMG, notarizes and staples it, verifies Gatekeeper accepts it, and updates the [Homebrew cask](Casks/surge-widget.rb) with the version and SHA-256. Publishing requires a Developer ID Application certificate in your Keychain and notarization credentials stored under a `notarytool` Keychain profile. Credentials stay on the Mac and are never written to the repo.
+`make release` builds a universal Release (Apple Silicon and Intel), signs `TrueSightWidget.appex` and `True Sight.app` with hardened runtime, wraps them in `build/TrueSight-<version>.dmg`, signs the DMG, notarizes and staples it, verifies Gatekeeper accepts it, and updates the [Homebrew cask](Casks/true-sight.rb) with the version and SHA-256. Publishing requires a Developer ID Application certificate in your Keychain and notarization credentials stored under a `notarytool` Keychain profile. Credentials stay on the Mac and are never written to the repo.
 
 ```sh
 # One time: list the installed Developer ID identity.
 security find-identity -v -p codesigning
 
 # One time: store notarization credentials in the Keychain.
-xcrun notarytool store-credentials "surge-notary" \
+xcrun notarytool store-credentials "truesight-notary" \
   --apple-id you@example.com --team-id TEAMID --password APP_SPECIFIC_PASSWORD
 
 export DEVELOPER_ID_APP="Developer ID Application: Your Name (TEAMID)"
-export NOTARY_PROFILE="surge-notary"
+export NOTARY_PROFILE="truesight-notary"
 ./scripts/release.sh 0.1.0
 ```
 
-Then create tag `v0.1.0`, upload `build/Surge-0.1.0.dmg` to that GitHub release, and commit the updated `Casks/surge-widget.rb`. Users install with `brew tap aditya-sathish-rao/surge https://github.com/aditya-sathish-rao/surge.git` and `brew install surge-widget`.
+Then create tag `v0.1.0`, upload `build/TrueSight-0.1.0.dmg` to that GitHub release, and commit the updated `Casks/true-sight.rb`. Users install with `brew tap aditya-sathish-rao/true-sight https://github.com/aditya-sathish-rao/true-sight.git` and `brew install true-sight`.
 
 For a local unsigned DMG only, set `ALLOW_UNSIGNED_RELEASE=1`. It is not distributable because Gatekeeper will warn on it.
 

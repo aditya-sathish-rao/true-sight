@@ -44,7 +44,7 @@ struct WorkspaceEntityQuery: EntityStringQuery {
 
 /// The only setting a widget instance has: all workspaces, or one project (PRD 7.5).
 struct SurgeWidgetConfigurationIntent: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Surge"
+    static let title: LocalizedStringResource = "True Sight"
     static let description = IntentDescription("Show all workspaces or one project.")
 
     @Parameter(title: "Workspace", description: "All workspaces unless you pick one.")

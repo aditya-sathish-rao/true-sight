@@ -3,10 +3,10 @@ import SurgeUI
 import SwiftUI
 import WidgetKit
 
-/// One widget, "Surge", in Small, Medium and Large. It only ever reads the snapshot file the app
+/// One widget, "True Sight", in Small, Medium and Large. It only ever reads the snapshot file the app
 /// writes: no pipeline, no state store, no networking.
 struct SurgeWidget: Widget {
-    let kind = "SurgeWidget"
+    let kind = "TrueSightWidget"
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(
@@ -16,7 +16,7 @@ struct SurgeWidget: Widget {
         ) { entry in
             SurgeWidgetView(entry: entry)
         }
-        .configurationDisplayName("Surge")
+        .configurationDisplayName("True Sight")
         .description(
             "See which coding agents and sub-agents are working, waiting for you, or stalled, "
                 + "plus today's spend and account balances."

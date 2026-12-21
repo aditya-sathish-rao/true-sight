@@ -33,7 +33,7 @@ struct SmallWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             WidgetHeaderRow(
-                title: "Surge",
+                title: "True Sight",
                 needsYou: needsYou,
                 attentionColor: WidgetStyle.attentionColor(workspaces: workspaces, scheme: colorScheme),
                 calmTrailing: workspaces.isEmpty ? nil : WidgetHeader.agentCount(agentCount)

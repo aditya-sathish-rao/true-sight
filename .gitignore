@@ -26,7 +26,7 @@ build/
 .env.*
 
 # Generated from project.yml by XcodeGen
-Surge.xcodeproj/
+TrueSight.xcodeproj/
 App/SurgeMenuBarApp/Info.plist
 Widget/SurgeWidget/Info.plist
 

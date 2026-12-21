@@ -41,14 +41,14 @@ struct SettingsView: View {
                 LabeledContent("Toggle the panel") {
                     shortcutRecorder
                 }
-                caption("No shortcut is set by default. A global shortcut works while Surge runs.")
+                caption("No shortcut is set by default. A global shortcut works while True Sight runs.")
             }
 
             Section("Stall threshold") {
                 ForEach(modelNames, id: \.self) { name in
                     stallRow(for: name)
                 }
-                caption("A change applies the next time Surge starts.")
+                caption("A change applies the next time True Sight starts.")
             }
 
             Section("Notifications") {

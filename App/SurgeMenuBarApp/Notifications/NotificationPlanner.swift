@@ -32,7 +32,7 @@ struct AgentAlert: Equatable, Sendable {
     let body: String
 
     var identifier: String {
-        "surge.\(kind.rawValue).\(agentID)"
+        "truesight.\(kind.rawValue).\(agentID)"
     }
 }
 

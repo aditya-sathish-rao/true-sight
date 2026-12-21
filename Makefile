@@ -1,6 +1,6 @@
 PACKAGES := SurgeCore SurgeIngestTailer SurgeIngestProxy SurgeWallets SurgeUI SurgeStateStore
 FORMAT_PATHS := App/SurgeMenuBarApp Widget/SurgeWidget Widget/SurgeWidgetTests Widget/Package.swift Packages/*/Sources Packages/*/Tests Packages/*/Package.swift
-APP := build/Build/Products/Debug/Surge.app
+APP := build/Build/Products/Debug/True Sight.app
 
 .PHONY: project build run stop test lint format release
 
@@ -8,14 +8,14 @@ project:
 	xcodegen generate
 
 build: project
-	xcodebuild -project Surge.xcodeproj -scheme Surge -destination 'platform=macOS' \
+	xcodebuild -project TrueSight.xcodeproj -scheme TrueSight -destination 'platform=macOS' \
 		-derivedDataPath build build
 
 run: build stop
-	open $(APP)
+	open "$(APP)"
 
 stop:
-	-pkill -x Surge
+	-pkill -f 'True Sight.app/Contents/MacOS/True Sight'
 
 test:
 	@for p in $(PACKAGES); do echo "== $$p"; swift test --package-path Packages/$$p || exit 1; done

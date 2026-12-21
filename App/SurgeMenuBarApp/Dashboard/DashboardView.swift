@@ -206,7 +206,7 @@ struct DashboardView: View {
             }
             .keyboardShortcut(",", modifiers: .command)
             Divider()
-            Button("Quit Surge") {
+            Button("Quit True Sight") {
                 NSApplication.shared.terminate(nil)
             }
             .keyboardShortcut("q", modifiers: .command)

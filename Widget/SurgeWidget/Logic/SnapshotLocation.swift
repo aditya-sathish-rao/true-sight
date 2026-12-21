@@ -6,8 +6,8 @@ import Security
 /// The app writes to the same rule: the App Group container when a signed build has the shared
 /// entitlement, and Application Support for local unsigned development.
 public enum SnapshotLocation {
-    public static let appGroupIdentifier = "group.com.adityarao.surge"
-    public static let folderName = "Surge"
+    public static let appGroupIdentifier = "group.com.adityarao.truesight"
+    public static let folderName = "True Sight"
     public static let fileName = "snapshot.json"
 
     public static func fileURL(fileManager: FileManager = .default) -> URL {

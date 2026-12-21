@@ -179,15 +179,15 @@ struct WidgetContentTests {
     }
 
     @Test func theTitleNamesTheWorkspaceOrSaysAll() {
-        #expect(WidgetHeader.title(workspaceName: "surge-widget") == "Surge · surge-widget")
-        #expect(WidgetHeader.title(workspaceName: nil) == "Surge · all workspaces")
+        #expect(WidgetHeader.title(workspaceName: "surge-widget") == "True Sight · surge-widget")
+        #expect(WidgetHeader.title(workspaceName: nil) == "True Sight · all workspaces")
     }
 
     @Test func aClickOpensThePanelAtTheRelevantPlace() {
-        #expect(WidgetDeepLink.panelURL(workspaceID: nil).absoluteString == "surge://panel")
+        #expect(WidgetDeepLink.panelURL(workspaceID: nil).absoluteString == "truesight://panel")
         #expect(
             WidgetDeepLink.panelURL(workspaceID: WidgetTestFixtures.widgetWorkspace.id).absoluteString
-                == "surge://panel?workspace=\(WidgetTestFixtures.widgetWorkspace.id.uuidString)"
+                == "truesight://panel?workspace=\(WidgetTestFixtures.widgetWorkspace.id.uuidString)"
         )
     }
 

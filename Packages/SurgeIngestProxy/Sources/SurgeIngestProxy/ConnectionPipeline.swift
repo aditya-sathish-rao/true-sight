@@ -55,7 +55,7 @@ struct ConnectionPipeline: Sendable {
             try await sendError(
                 status: 413,
                 reason: "Content Too Large",
-                message: "The request body is too large for the Surge proxy."
+                message: "The request body is too large for the True Sight proxy."
             )
             return nil
         }

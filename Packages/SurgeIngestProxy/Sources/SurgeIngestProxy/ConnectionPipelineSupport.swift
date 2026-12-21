@@ -67,7 +67,7 @@ extension ConnectionPipeline {
         let routes = configuration.routes.map { "/" + $0.prefix }.joined(separator: " or ")
         let message =
             routes.isEmpty
-            ? "No routes are configured on the Surge proxy."
+            ? "No routes are configured on the True Sight proxy."
             : "Unknown route \(path). Use \(routes)."
         try await sendError(status: 404, reason: "Not Found", message: message)
     }

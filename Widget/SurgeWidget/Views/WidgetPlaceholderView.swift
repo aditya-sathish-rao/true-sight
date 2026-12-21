@@ -44,7 +44,7 @@ struct WidgetPlaceholderView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Surge is loading")
+        .accessibilityLabel("True Sight is loading")
     }
 
     private func rows(count: Int) -> some View {

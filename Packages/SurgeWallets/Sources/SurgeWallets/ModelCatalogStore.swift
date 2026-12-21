@@ -25,7 +25,7 @@ public struct ModelCatalogStore: Sendable {
                 path: "Library/Application Support",
                 directoryHint: .isDirectory
             )
-        return support.appending(path: "Surge", directoryHint: .isDirectory)
+        return support.appending(path: "True Sight", directoryHint: .isDirectory)
     }
 
     /// The cached catalog, or an empty one when there is no readable file yet.

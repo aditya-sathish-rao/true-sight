@@ -45,7 +45,7 @@ else
   if [[ -z "${NOTARY_PROFILE:-}" ]]; then
     echo "error: NOTARY_PROFILE is not set." >&2
     echo "Store notarization credentials in the Keychain first, for example:" >&2
-    echo "  xcrun notarytool store-credentials \"surge-notary\" --apple-id you@example.com --team-id TEAMID --password APP_SPECIFIC_PASSWORD" >&2
+    echo "  xcrun notarytool store-credentials \"truesight-notary\" --apple-id you@example.com --team-id TEAMID --password APP_SPECIFIC_PASSWORD" >&2
     echo "Then set NOTARY_PROFILE to that Keychain profile name." >&2
     exit 1
   fi
@@ -62,19 +62,19 @@ if [[ "$SIGN" == "1" ]]; then
 fi
 
 BUILD_DIR="$ROOT_DIR/build/release"
-APP_PATH="$BUILD_DIR/Build/Products/Release/Surge.app"
-WIDGET_APPEX="$APP_PATH/Contents/PlugIns/SurgeWidget.appex"
-DMG_PATH="$ROOT_DIR/build/Surge-${VERSION}.dmg"
+APP_PATH="$BUILD_DIR/Build/Products/Release/True Sight.app"
+WIDGET_APPEX="$APP_PATH/Contents/PlugIns/TrueSightWidget.appex"
+DMG_PATH="$ROOT_DIR/build/TrueSight-${VERSION}.dmg"
 APP_ENTITLEMENTS="$ROOT_DIR/Config/Release-App.entitlements"
 WIDGET_ENTITLEMENTS="$ROOT_DIR/Config/Release-Widget.entitlements"
 
 echo "==> Generating Xcode project"
 xcodegen generate
 
-echo "==> Building Surge (${VERSION}) as a universal Release build"
+echo "==> Building True Sight (${VERSION}) as a universal Release build"
 xcodebuild \
-  -project Surge.xcodeproj \
-  -scheme Surge \
+  -project TrueSight.xcodeproj \
+  -scheme TrueSight \
   -configuration Release \
   -destination 'generic/platform=macOS' \
   -derivedDataPath "$BUILD_DIR" \
@@ -98,11 +98,11 @@ verify_architectures() {
   fi
 }
 
-verify_architectures "$APP_PATH/Contents/MacOS/Surge"
-verify_architectures "$WIDGET_APPEX/Contents/MacOS/SurgeWidget"
+verify_architectures "$APP_PATH/Contents/MacOS/True Sight"
+verify_architectures "$WIDGET_APPEX/Contents/MacOS/TrueSightWidget"
 
 if [[ "$SIGN" == "1" ]]; then
-  echo "==> Signing SurgeWidget.appex with $DEVELOPER_ID_APP"
+  echo "==> Signing TrueSightWidget.appex with $DEVELOPER_ID_APP"
   codesign \
     --force \
     --sign "$DEVELOPER_ID_APP" \
@@ -111,7 +111,7 @@ if [[ "$SIGN" == "1" ]]; then
     --entitlements "$WIDGET_ENTITLEMENTS" \
     "$WIDGET_APPEX"
 
-  echo "==> Signing Surge.app with $DEVELOPER_ID_APP"
+  echo "==> Signing True Sight.app with $DEVELOPER_ID_APP"
   codesign \
     --force \
     --sign "$DEVELOPER_ID_APP" \
@@ -133,14 +133,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cp -R "$APP_PATH" "$STAGING_DIR/Surge.app"
+cp -R "$APP_PATH" "$STAGING_DIR/True Sight.app"
 ln -s /Applications "$STAGING_DIR/Applications"
 
 mkdir -p "$ROOT_DIR/build"
 rm -f "$DMG_PATH"
 echo "==> Creating DMG at $DMG_PATH"
 hdiutil create \
-  -volname Surge \
+  -volname "True Sight" \
   -srcfolder "$STAGING_DIR" \
   -ov \
   -format UDZO \
@@ -169,13 +169,13 @@ fi
 SHA256="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"
 
 if [[ "$NOTARIZE" == "1" ]]; then
-  CASK_PATH="$ROOT_DIR/Casks/surge-widget.rb"
+  CASK_PATH="$ROOT_DIR/Casks/true-sight.rb"
   if [[ -f "$CASK_PATH" ]]; then
     sed -E -i '' \
       -e "s/^  version \".*\"/  version \"${VERSION}\"/" \
       -e "s/^  sha256 .*/  sha256 \"${SHA256}\"/" \
       "$CASK_PATH"
-    echo "==> Updated Casks/surge-widget.rb for ${VERSION}"
+    echo "==> Updated Casks/true-sight.rb for ${VERSION}"
   fi
 fi
 
@@ -183,7 +183,7 @@ echo ""
 echo "Release DMG: $DMG_PATH"
 echo "SHA-256:     $SHA256"
 if [[ "$NOTARIZE" == "1" ]]; then
-  echo "Next: create tag v${VERSION}, upload Surge-${VERSION}.dmg to the GitHub release, and commit Casks/surge-widget.rb."
+  echo "Next: create tag v${VERSION}, upload TrueSight-${VERSION}.dmg to the GitHub release, and commit Casks/true-sight.rb."
 else
   echo "This DMG is unsigned and not notarized. Do not publish it."
 fi

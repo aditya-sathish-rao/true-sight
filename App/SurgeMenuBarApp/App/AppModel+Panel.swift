@@ -14,9 +14,9 @@ extension AppModel {
         surfaceOpened()
     }
 
-    /// `surge://panel` or `surge://panel?workspace=<uuid>` opens the panel, optionally filtered.
+    /// `truesight://panel` or `truesight://panel?workspace=<uuid>` opens the panel, optionally filtered.
     func open(_ url: URL) {
-        guard url.scheme?.lowercased() == "surge" else { return }
+        guard url.scheme?.lowercased() == "truesight" else { return }
         var filter = WorkspaceFilter.all
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let raw = components?.queryItems?.first(where: { $0.name == "workspace" })?.value

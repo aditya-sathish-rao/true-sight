@@ -9,9 +9,9 @@ import SurgeCore
 /// this same rule, so they never read and write different files.
 struct SnapshotLocation: Equatable, Sendable {
     /// The kind the widget registers with WidgetKit. Task 08 reads the same constant.
-    static let widgetKind = "SurgeAgents"
-    static let appGroupIdentifier = "group.com.adityarao.surge"
-    static let folderName = "Surge"
+    static let widgetKind = "TrueSightWidget"
+    static let appGroupIdentifier = "group.com.adityarao.truesight"
+    static let folderName = "True Sight"
     static let fileName = "snapshot.json"
 
     let directory: URL

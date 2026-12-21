@@ -3,7 +3,7 @@ import Network
 import SurgeCore
 
 public actor ProxyServer: WorkerTraffic {
-    private static let queueLabel = "com.surge.ingestproxy"
+    private static let queueLabel = "com.adityarao.truesight.ingestproxy"
     private static let maximumStateObservers = 16
 
     public nonisolated let configuration: ProxyConfiguration

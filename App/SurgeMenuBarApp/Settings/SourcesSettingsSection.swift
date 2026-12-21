@@ -15,7 +15,7 @@ struct SourcesSettingsSection: View {
                 sourceRow(for: source)
             }
             caption(
-                "Toggling a source takes effect when Surge next starts. Local proxy workers "
+                "Toggling a source takes effect when True Sight next starts. Local proxy workers "
                     + "work automatically on http://127.0.0.1:8899/deepseek and /openrouter."
             )
         }
