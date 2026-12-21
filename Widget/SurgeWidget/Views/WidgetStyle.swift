@@ -72,6 +72,10 @@ enum WidgetStyle {
     static func contrast(_ appearance: SurgeAppearance?, system: ColorSchemeContrast) -> ColorSchemeContrast {
         appearance?.contrast ?? system
     }
+
+    static func reduceMotion(_ appearance: SurgeAppearance?, system: Bool) -> Bool {
+        appearance?.reduceMotion ?? system
+    }
 }
 
 extension AgentStatus {

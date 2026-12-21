@@ -9,10 +9,21 @@ struct AgentsTab: View {
     let model: AppModel
     @Binding var filter: WorkspaceFilter
     @Binding var expandedAgentID: String?
+    let onInteraction: () -> Void
     @State private var collapsedWorkspaces: Set<UUID> = []
+    @FocusState private var focusedAgentID: String?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.surgeAppearance) private var appearance
+
+    private var reduceMotion: Bool {
+        appearance?.reduceMotion ?? systemReduceMotion
+    }
+
+    private var contrastLevel: ColorSchemeContrast {
+        appearance?.contrast ?? systemContrast
+    }
 
     private var effectiveFilter: WorkspaceFilter {
         guard case .workspace(let id) = filter,
@@ -25,6 +36,15 @@ struct AgentsTab: View {
         let rows = model.storeModel.workspaces
         guard case .workspace(let id) = effectiveFilter else { return rows }
         return rows.filter { $0.id == id }
+    }
+
+    /// The rows a keyboard user can move between, in the order they appear on screen.
+    private var visibleAgentIDs: [String] {
+        workspaces.flatMap { row -> [String] in
+            let workspace = row.workspace
+            let workers = collapsedWorkspaces.contains(workspace.id) ? [] : workspace.workers.map(\.id)
+            return [workspace.orchestrator.id] + workers
+        }
     }
 
     var body: some View {
@@ -55,6 +75,9 @@ struct AgentsTab: View {
                 }
             }
         }
+        .onChange(of: effectiveFilter) {
+            focusedAgentID = nil
+        }
     }
 
     private func workspaceSection(_ row: WorkspaceRow) -> some View {
@@ -67,7 +90,10 @@ struct AgentsTab: View {
                 workspace: workspace,
                 agent: workspace.orchestrator,
                 isSubAgent: false,
-                expandedAgentID: $expandedAgentID
+                expandedAgentID: $expandedAgentID,
+                focusedAgentID: $focusedAgentID,
+                onMoveFocus: { moveFocus(from: workspace.orchestrator.id, by: $0) },
+                onInteraction: onInteraction
             )
             if !workspace.workers.isEmpty {
                 workersToggle(workspace: workspace, isCollapsed: isCollapsed)
@@ -78,7 +104,10 @@ struct AgentsTab: View {
                             workspace: workspace,
                             agent: worker,
                             isSubAgent: true,
-                            expandedAgentID: $expandedAgentID
+                            expandedAgentID: $expandedAgentID,
+                            focusedAgentID: $focusedAgentID,
+                            onMoveFocus: { moveFocus(from: worker.id, by: $0) },
+                            onInteraction: onInteraction
                         )
                         .padding(.bottom, SurgeSpacing.space1)
                     }
@@ -86,17 +115,30 @@ struct AgentsTab: View {
             }
         }
         .padding(.top, SurgeSpacing.space1)
-        .animation(systemReduceMotion ? nil : .easeInOut(duration: 0.15), value: isCollapsed)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isCollapsed)
+    }
+
+    private func moveFocus(from id: String, by offset: Int) {
+        let ids = visibleAgentIDs
+        guard let index = ids.firstIndex(of: id), ids.isEmpty == false else { return }
+        let nextIndex = min(max(index + offset, 0), ids.count - 1)
+        guard ids[nextIndex] != id else { return }
+        focusedAgentID = ids[nextIndex]
+        onInteraction()
     }
 
     private func workersToggle(workspace: WorkspaceSession, isCollapsed: Bool) -> some View {
         let count = workspace.workers.count
         let label = count == 1 ? "1 worker" : "\(count) workers"
         return Button {
+            onInteraction()
             if isCollapsed {
                 collapsedWorkspaces.remove(workspace.id)
             } else {
                 collapsedWorkspaces.insert(workspace.id)
+                if let focusedAgentID, workspace.workers.contains(where: { $0.id == focusedAgentID }) {
+                    self.focusedAgentID = workspace.orchestrator.id
+                }
             }
         } label: {
             HStack(spacing: SurgeSpacing.space1) {
@@ -106,7 +148,7 @@ struct AgentsTab: View {
                     .font(SurgeTypography.label)
                     .monospacedDigit()
             }
-            .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
+            .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
             .padding(.vertical, 2)
             .contentShape(Rectangle())
         }
@@ -134,12 +176,12 @@ struct AgentsTab: View {
                 Spacer(minLength: SurgeSpacing.space2)
                 Text(SurgeFormatting.spend(workspace.spendFigure))
                     .font(SurgeTypography.meta)
-                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
+                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
                     .monospacedDigit()
             }
             Text(workspaceSummary(for: workspace))
                 .font(SurgeTypography.meta)
-                .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
+                .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                 .monospacedDigit()
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -193,142 +235,4 @@ struct AgentsTab: View {
         }
         return "\(workspace.name). \(summary). \(spend)."
     }
-}
-
-/// One agent row, its inline detail when expanded, and its utility menu.
-private struct AgentRowItem: View {
-    let model: AppModel
-    let workspace: WorkspaceSession
-    let agent: AgentNode
-    let isSubAgent: Bool
-    @Binding var expandedAgentID: String?
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var systemContrast
-
-    private var isExpanded: Bool { expandedAgentID == agent.id }
-
-    private var navigationAction: AgentNavigationAction? {
-        model.navigationAction(for: agent, in: workspace)
-    }
-
-    private var presentation: AgentRowPresentation {
-        AgentRowPresentation(
-            agent: agent,
-            workspaceName: workspace.name,
-            tokensPerSecond: model.tokensPerSecond(for: agent.id),
-            now: model.now,
-            kind: isSubAgent
-                ? .subAgent(parentName: AgentRowPresentation.displayName(forModel: workspace.orchestrator.modelName))
-                : .agent
-        )
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            AgentRow(
-                presentation,
-                onJumpToWindow: navigationAction == nil ? nil : { navigate() },
-                navigationLabel: navigationAction?.actionLabel ?? "Open Session"
-            )
-            .contentShape(Rectangle())
-            .onTapGesture { toggleExpanded() }
-            .focusable()
-            .focusEffectDisabled()
-            .onKeyPress(.return) {
-                toggleExpanded()
-                return .handled
-            }
-            .onKeyPress(.space) {
-                toggleExpanded()
-                return .handled
-            }
-            .contextMenu { menuItems }
-            if isExpanded {
-                detail
-            }
-        }
-    }
-
-    private var detail: some View {
-        VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
-            detailLine("Model ID", agent.modelName, monospaced: true)
-            detailLine("Spend", SurgeFormatting.spend(agent.spendFigure))
-            if let billing = presentation.billingText {
-                detailLine("Billed to", billing)
-            }
-            if let harness = presentation.harnessText {
-                detailLine("Harness", harness)
-            }
-            detailLine("Tokens", TokenCounts.text(for: agent))
-            detailLine("Session ID", agent.id, monospaced: true)
-            detailLine("Working directory", workspace.projectPath, monospaced: true)
-        }
-        .padding(.leading, isSubAgent ? AgentRowMetrics.subAgentIndent : 0)
-        .padding(.vertical, SurgeSpacing.space1)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func detailLine(_ title: String, _ value: String, monospaced: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: SurgeSpacing.space2) {
-            Text(title)
-                .font(SurgeTypography.label)
-                .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
-            Text(value)
-                .font(monospaced ? SurgeTypography.path : SurgeTypography.meta)
-                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
-                .textSelection(.enabled)
-                .lineLimit(1)
-                .truncationMode(.middle)
-        }
-    }
-
-    @ViewBuilder
-    private var menuItems: some View {
-        if let navigationAction {
-            Button(navigationAction.actionLabel) {
-                navigate()
-            }
-            if navigationAction.kind == .openSession || navigationAction.kind == .openApp {
-                Button("Reveal Working Directory") {
-                    revealWorkingDirectory()
-                }
-            }
-        }
-        Button("Copy Session ID") {
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setString(agent.id, forType: .string)
-        }
-        Button(model.isMuted(agent.id) ? "Unmute Alerts for This Agent" : "Mute Alerts for This Agent") {
-            model.toggleMute(agent.id)
-        }
-    }
-
-    private func navigate() {
-        model.navigate(agent, in: workspace)
-    }
-
-    private func toggleExpanded() {
-        expandedAgentID = isExpanded ? nil : agent.id
-    }
-
-    private func revealWorkingDirectory() {
-        let path = workspace.projectPath
-        guard FileManager.default.fileExists(atPath: path) else {
-            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: path)
-            return
-        }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-    }
-}
-
-private enum TokenCounts {
-    static func text(for agent: AgentNode) -> String {
-        "\(agent.inputTokens) in · \(agent.outputTokens) out · \(agent.cacheHitTokens) cache"
-    }
-}
-
-/// The sub-agent indent the design system gives `AgentRow`, repeated here for the inline detail.
-private enum AgentRowMetrics {
-    static let subAgentIndent: CGFloat = 16
 }

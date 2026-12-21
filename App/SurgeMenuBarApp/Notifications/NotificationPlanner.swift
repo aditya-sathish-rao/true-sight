@@ -86,7 +86,7 @@ struct NotificationPlanner: Equatable {
                 kind: .stalled,
                 level: options.stallTimeSensitive ? .timeSensitive : .active,
                 title: "\(agent.modelName) stalled",
-                body: "No progress for \(Self.spokenDuration(since: since, now: now)) in \(agent.workspaceName)."
+                body: "No tokens for \(Self.spokenDuration(since: since, now: now)) in \(agent.workspaceName)."
             )
         case .failed:
             return AgentAlert(

@@ -93,6 +93,26 @@ struct WidgetContentTests {
         )
     }
 
+    @Test func theSpokenFreshnessCaptionSaysTheUnitsAsWords() {
+        let generatedAt = Date(timeIntervalSince1970: 1_000)
+        #expect(
+            WidgetFreshness.spokenCaption(generatedAt: generatedAt, now: generatedAt.addingTimeInterval(420))
+                == "Updated 7 minutes ago"
+        )
+        #expect(
+            WidgetFreshness.spokenCaption(generatedAt: generatedAt, now: generatedAt.addingTimeInterval(120)) == nil
+        )
+        #expect(
+            WidgetFreshness.spokenCaption(generatedAt: generatedAt, now: generatedAt.addingTimeInterval(3_900))
+                == "Updated 1 hour 5 minutes ago"
+        )
+        #expect(
+            WidgetFreshness.spokenCaption(generatedAt: generatedAt, now: generatedAt.addingTimeInterval(90_000))
+                == "Updated 1 day ago"
+        )
+        #expect(WidgetFreshness.spokenCaption(generatedAt: generatedAt, now: generatedAt.addingTimeInterval(60)) == nil)
+    }
+
     @Test func aSnapshotFromTheFutureNeverClaimsToBeStale() {
         let generatedAt = WidgetTestFixtures.now
 

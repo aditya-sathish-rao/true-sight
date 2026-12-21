@@ -12,9 +12,11 @@ struct WidgetHeaderRow: View {
     var calmTrailing: String? = WidgetHeader.attention(needing: 0)
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.surgeAppearance) private var appearance
 
     private var contrastLevel: ColorSchemeContrast { WidgetStyle.contrast(appearance, system: systemContrast) }
+    private var reduceMotion: Bool { WidgetStyle.reduceMotion(appearance, system: systemReduceMotion) }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -31,6 +33,7 @@ struct WidgetHeaderRow: View {
                 Text(WidgetHeader.attention(needing: needsYou))
                     .font(WidgetStyle.heading)
                     .foregroundStyle(attentionColor)
+                    .contentTransition(reduceMotion ? .identity : .numericText())
             } else if let calmTrailing {
                 Text(calmTrailing)
                     .font(WidgetStyle.heading)
@@ -58,6 +61,9 @@ struct WidgetFreshnessCaption: View {
                 .font(WidgetStyle.meta)
                 .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
                 .lineLimit(1)
+                .accessibilityLabel(
+                    WidgetFreshness.spokenCaption(generatedAt: generatedAt, now: now) ?? caption
+                )
         }
     }
 }
@@ -70,9 +76,11 @@ struct WidgetBalancesRow: View {
     var limit: Int = 3
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.surgeAppearance) private var appearance
 
     private var contrastLevel: ColorSchemeContrast { WidgetStyle.contrast(appearance, system: systemContrast) }
+    private var reduceMotion: Bool { WidgetStyle.reduceMotion(appearance, system: systemReduceMotion) }
 
     var body: some View {
         HStack(spacing: SurgeSpacing.space2) {
@@ -98,6 +106,7 @@ struct WidgetBalancesRow: View {
                         : SurgeInk.primary(for: colorScheme)
                 )
                 .monospacedDigit()
+                .contentTransition(reduceMotion ? .identity : .numericText())
             if let qualifier = presentation.qualifier {
                 Text(qualifier)
                     .font(WidgetStyle.meta)

@@ -12,15 +12,27 @@ struct DashboardView: View {
     @State private var filter: WorkspaceFilter
     @State private var expandedAgentID: String?
     @State private var contentHeight: CGFloat = 0
+    @State private var hasAppeared = false
+    @State private var spendCountProgress: Double
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.surgeAppearance) private var appearance
     @Environment(\.openSettings) private var openSettings
 
     init(model: AppModel, isPanel: Bool = false, initialFilter: WorkspaceFilter = .all) {
         self.model = model
         self.isPanel = isPanel
         _filter = State(initialValue: initialFilter)
+        _spendCountProgress = State(initialValue: LaunchReadoutMotion.hasCountedUp ? 1 : 0)
+    }
+
+    private var reduceMotion: Bool {
+        appearance?.reduceMotion ?? systemReduceMotion
+    }
+
+    private var contrastLevel: ColorSchemeContrast {
+        appearance?.contrast ?? systemContrast
     }
 
     var body: some View {
@@ -28,6 +40,8 @@ struct DashboardView: View {
             header
             ScrollView {
                 tabContent
+                    .id(tab)
+                    .transition(.opacity)
                     .padding(.top, SurgeSpacing.cardGap)
                     .background {
                         GeometryReader { proxy in
@@ -40,9 +54,55 @@ struct DashboardView: View {
         }
         .padding(SurgeSpacing.section)
         .frame(width: SurgeSize.popoverWidth)
+        .opacity(hasAppeared ? 1 : 0)
+        .offset(y: reduceMotion || hasAppeared ? 0 : SurgeDashboardMotion.appearRise)
         .modifier(DashboardChrome(appearance: model.settings.dashboardAppearance, isPanel: isPanel))
-        .animation(systemReduceMotion ? nil : .easeInOut(duration: 0.2), value: tab)
-        .onAppear { model.surfaceOpened() }
+        .animation(.easeInOut(duration: SurgeDashboardMotion.tabCrossFade), value: tab)
+        .simultaneousGesture(
+            TapGesture().onEnded {
+                finishCountUp()
+            }
+        )
+        .onChange(of: tab) {
+            finishCountUp()
+        }
+        .onChange(of: expandedAgentID) {
+            finishCountUp()
+        }
+        .onAppear {
+            model.surfaceOpened()
+            runEntrance()
+        }
+    }
+
+    private func runEntrance() {
+        if reduceMotion {
+            withAnimation(.easeInOut(duration: SurgeDashboardMotion.reduceMotionCrossFade)) {
+                hasAppeared = true
+            }
+        } else {
+            withAnimation(.timingCurve(0.2, 0.9, 0.3, 1, duration: SurgeDashboardMotion.appearDuration)) {
+                hasAppeared = true
+            }
+        }
+        guard !reduceMotion, !LaunchReadoutMotion.hasCountedUp else {
+            spendCountProgress = 1
+            return
+        }
+        LaunchReadoutMotion.hasCountedUp = true
+        spendCountProgress = 0
+        withAnimation(.easeOut(duration: SurgeDashboardMotion.countUpDuration)) {
+            spendCountProgress = 1
+        }
+    }
+
+    private func finishCountUp() {
+        guard spendCountProgress < 1 else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            spendCountProgress = 1
+        }
     }
 
     private var header: some View {
@@ -62,14 +122,13 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
             SurgeSectionLabel("Spent today")
             HStack(alignment: .firstTextBaseline, spacing: SurgeSpacing.space1) {
-                Text(SurgeFormatting.cost(model.todaySpendUSD))
+                CountUpUSD(progress: spendCountProgress, amountUSD: model.todaySpendUSD)
                     .font(SurgeTypography.readoutL)
                     .foregroundStyle(SurgeInk.primary(for: colorScheme))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
+                    .contentTransition(reduceMotion ? .identity : .numericText())
                 Text(model.todaySpendSource.label)
                     .font(SurgeTypography.meta)
-                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: systemContrast))
+                    .foregroundStyle(SurgeInk.tertiary(for: colorScheme, contrast: contrastLevel))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
@@ -110,7 +169,11 @@ struct DashboardView: View {
         if model.isPaused {
             Text("Monitoring paused")
                 .font(SurgeTypography.meta)
-                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+        } else if model.readout.agentCount == 0 {
+            Text("No agents running")
+                .font(SurgeTypography.meta)
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
         } else if model.storeModel.attentionCount > 0 {
             HStack(spacing: SurgeSpacing.space1) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -125,7 +188,7 @@ struct DashboardView: View {
         } else {
             Text("All agents working")
                 .font(SurgeTypography.meta)
-                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
         }
     }
 
@@ -150,8 +213,8 @@ struct DashboardView: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(SurgeTypography.body)
-                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
-                .frame(width: 24, height: 24)
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+                .frame(width: SurgeDashboardMotion.controlHitSize, height: SurgeDashboardMotion.controlHitSize)
                 .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)
@@ -164,8 +227,8 @@ struct DashboardView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(SurgeTypography.body)
-                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
-                .frame(width: 24, height: 24)
+                .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: contrastLevel))
+                .frame(width: SurgeDashboardMotion.controlHitSize, height: SurgeDashboardMotion.controlHitSize)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -180,7 +243,8 @@ struct DashboardView: View {
             AgentsTab(
                 model: model,
                 filter: $filter,
-                expandedAgentID: $expandedAgentID
+                expandedAgentID: $expandedAgentID,
+                onInteraction: finishCountUp
             )
         case .usage:
             UsageTab(model: model)
@@ -220,6 +284,18 @@ private struct DashboardChrome: ViewModifier {
             content
         }
     }
+}
+
+/// The popover's motion values from the design system. The count-up and rise are skipped under
+/// Reduce Motion, and the entrance becomes a short cross-fade.
+private enum SurgeDashboardMotion {
+    static let appearDuration: TimeInterval = 0.45
+    static let appearRise: CGFloat = 6
+    static let reduceMotionCrossFade: TimeInterval = 0.2
+    static let tabCrossFade: TimeInterval = 0.2
+    static let countUpDuration: TimeInterval = 0.6
+    /// The 28 pt default macOS pointer target from the design system.
+    static let controlHitSize = SurgeSize.pillTabHeight
 }
 
 /// Measures the tab content so the popover grows with it and scrolls only past the maximum.

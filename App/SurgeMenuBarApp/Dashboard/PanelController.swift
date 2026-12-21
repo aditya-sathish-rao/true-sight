@@ -60,7 +60,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(
+        let panel = SurgePanel(
             contentRect: NSRect(x: 0, y: 0, width: SurgeSize.popoverWidth, height: 640),
             styleMask: [.titled, .closable],
             backing: .buffered,
@@ -76,5 +76,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         return panel
+    }
+}
+
+/// The detached panel closes on Escape, while the MenuBarExtra keeps its own dismissal.
+private final class SurgePanel: NSPanel {
+    override func cancelOperation(_ sender: Any?) {
+        performClose(nil)
     }
 }

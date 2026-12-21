@@ -52,6 +52,30 @@ public enum WidgetFreshness {
         }
         return "Updated \(hours / 24)d ago"
     }
+
+    /// The same freshness caption with the units read out as words, so VoiceOver says "minutes"
+    /// rather than the abbreviated "min" the compact line uses.
+    public static func spokenCaption(generatedAt: Date, now: Date) -> String? {
+        let age = now.timeIntervalSince(generatedAt)
+        guard age > staleThreshold else { return nil }
+        let minutes = max(Int(age / 60), 1)
+        if minutes < 60 {
+            return "Updated \(counted(minutes, singular: "minute", plural: "minutes")) ago"
+        }
+        let hours = minutes / 60
+        let remainder = minutes % 60
+        if hours < 24 {
+            let hourPart = counted(hours, singular: "hour", plural: "hours")
+            guard remainder > 0 else { return "Updated \(hourPart) ago" }
+            let minutePart = counted(remainder, singular: "minute", plural: "minutes")
+            return "Updated \(hourPart) \(minutePart) ago"
+        }
+        return "Updated \(counted(hours / 24, singular: "day", plural: "days")) ago"
+    }
+
+    private static func counted(_ value: Int, singular: String, plural: String) -> String {
+        "\(value) \(value == 1 ? singular : plural)"
+    }
 }
 
 /// The word a widget row shows beside its Fuse: the PRD's state labels, with stalled and idle rows

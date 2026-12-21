@@ -21,9 +21,7 @@ struct EmptyAgentsCard: View {
     var body: some View {
         SurgeCard {
             VStack(alignment: .leading, spacing: SurgeSpacing.space2) {
-                Text("No active agents")
-                    .font(SurgeTypography.title)
-                    .foregroundStyle(SurgeInk.primary(for: colorScheme))
+                SurgeEmptyState()
                 VStack(alignment: .leading, spacing: SurgeSpacing.space1) {
                     ForEach(sources) { source in
                         HStack(spacing: SurgeSpacing.space2) {
@@ -50,11 +48,6 @@ struct EmptyAgentsCard: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                Text("Proxy workers: 127.0.0.1:8899/deepseek or /openrouter")
-                    .font(SurgeTypography.meta)
-                    .foregroundStyle(SurgeInk.secondary(for: colorScheme, contrast: systemContrast))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
                 Button("Open Settings…") {
                     openSettings()
                 }

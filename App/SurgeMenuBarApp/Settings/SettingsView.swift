@@ -206,7 +206,7 @@ struct SettingsView: View {
     private var shortcutRecorder: some View {
         HStack(spacing: SurgeSpacing.space2) {
             Text(settings.shortcut?.displayName ?? "None")
-                .font(.system(size: 13))
+                .font(SurgeTypography.body)
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 56, alignment: .leading)
             Button(capture.isRecording ? "Press keys…" : "Record") {
