@@ -39,11 +39,27 @@ extension TranscriptTailer {
                 state.candidatePermissions.map { ($0.key, $0.value.requestedAt) },
                 uniquingKeysWith: { _, latest in latest }
             )
+            let question = state.question.flatMap { activity -> TailerCheckpoint.PendingQuestion? in
+                guard let date = activity.date else { return nil }
+                switch activity.marker {
+                case .question(let requestID):
+                    return TailerCheckpoint.PendingQuestion(
+                        date: date, requestID: requestID, concurrent: false, model: activity.model
+                    )
+                case .concurrentQuestion:
+                    return TailerCheckpoint.PendingQuestion(
+                        date: date, requestID: nil, concurrent: true, model: activity.model
+                    )
+                default:
+                    return nil
+                }
+            }
             return TailerCheckpoint(
                 path: path,
                 offset: offset,
                 pendingPermissionDates: pending,
-                candidatePermissionDates: candidates
+                candidatePermissionDates: candidates,
+                pendingQuestion: question
             )
         }
     }

@@ -84,18 +84,18 @@ struct CopilotCLIReader: TranscriptFileReader {
             if let version = event.data?.copilotVersion, !version.isEmpty {
                 harnessVersion = version
             }
-            return SourceEntry(projectPath: workspace, harnessVersion: harnessVersion)
+            return SourceEntry(projectPath: workspace, harnessVersion: harnessVersion, modelName: model)
         case "session.context_changed":
             if let cwd = event.data?.context?.cwd ?? event.data?.cwd, !cwd.isEmpty {
                 workspace = cwd
             }
-            return SourceEntry(projectPath: workspace)
+            return SourceEntry(projectPath: workspace, modelName: model)
         case "session.model_change":
             let next = event.data?.newModel ?? event.data?.model ?? event.data?.selectedModel
             if let next, !next.isEmpty {
                 model = next
             }
-            return SourceEntry(projectPath: workspace)
+            return SourceEntry(projectPath: workspace, modelName: model)
         default:
             return nil
         }
@@ -133,14 +133,17 @@ struct CopilotCLIReader: TranscriptFileReader {
         guard let modelName, !modelName.isEmpty else { return nil }
         let inputTokens = usage.inputTokens ?? 0
         let outputTokens = usage.outputTokens ?? 0
-        let cacheHitTokens = (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0)
-        guard inputTokens > 0 || outputTokens > 0 || cacheHitTokens > 0 else { return nil }
+        let cacheReadTokens = usage.cacheReadTokens ?? 0
+        let cacheWriteTokens = usage.cacheWriteTokens ?? 0
+        guard inputTokens > 0 || outputTokens > 0 || cacheReadTokens > 0 || cacheWriteTokens > 0 else {
+            return nil
+        }
         return SourceTurn(
             model: modelName,
             inputTokens: inputTokens,
             outputTokens: outputTokens,
-            cacheHitTokens: cacheHitTokens,
-            currentContextTokens: inputTokens + cacheHitTokens,
+            cacheHitTokens: cacheReadTokens,
+            currentContextTokens: inputTokens + cacheReadTokens + cacheWriteTokens,
             occurredAt: occurredAt,
             cost: .unavailable,
             eventID: usage.apiCallId ?? event.id

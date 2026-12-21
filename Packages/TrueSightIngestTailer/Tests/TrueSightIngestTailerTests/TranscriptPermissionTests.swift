@@ -234,7 +234,10 @@ struct TranscriptPermissionTests {
             await tailer.refresh()
             _ = await recorder.wait(forCount: 2)
 
-            try fixture.append(try openCodeLine("e3", type: type, seconds: 2) + "\n", to: url)
+            try fixture.append(
+                try openCodeLine("e3", type: type, seconds: 2, model: "example-model", input: 10) + "\n",
+                to: url
+            )
             try fixture.append(
                 try openCodeLine("e4", type: "permission.replied", seconds: 3, requestID: "p1") + "\n", to: url)
             await tailer.refresh()
@@ -246,6 +249,7 @@ struct TranscriptPermissionTests {
                 return nil
             }
             #expect(outcomes.map(\.kind) == [expected])
+            #expect(turns(in: events).isEmpty)
             #expect(statusActivities(in: events).last == .waitingForYou)
             await tailer.shutdown()
         }
@@ -383,6 +387,41 @@ struct TranscriptPermissionTests {
 
         try fixture.append(
             try openCodeLine("e3", type: "permission.replied", seconds: 3, requestID: "p1") + "\n", to: url)
+        await second.refresh()
+        let resolved = await secondRecorder.wait(forCount: 3)
+        #expect(statusActivities(in: resolved).last == .working)
+        await second.shutdown()
+    }
+
+    @Test func checkpointRecoveryPreservesPendingQuestion() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.sessionURL(session: "question-session")
+        try fixture.append(
+            #"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"AskUserQuestion","id":"q1"}]}}"#
+                + "\n",
+            to: url
+        )
+
+        let first = makeTailer(fixture)
+        let firstRecorder = EventRecorder(first.events())
+        await first.refresh()
+        _ = await firstRecorder.wait(forCount: 2)
+        let checkpoints = await first.checkpoints()
+        #expect(checkpoints.first?.pendingQuestion?.requestID == "q1")
+        await first.shutdown()
+
+        let second = makeTailer(fixture, checkpoints: checkpoints)
+        let secondRecorder = EventRecorder(second.events())
+        await second.refresh()
+        let resumed = await secondRecorder.wait(forCount: 2)
+        #expect(appeared(in: resumed).count == 1)
+        #expect(statusActivities(in: resumed) == [.waitingForYou])
+
+        try fixture.append(
+            #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"q1"}]}}"# + "\n",
+            to: url
+        )
         await second.refresh()
         let resolved = await secondRecorder.wait(forCount: 3)
         #expect(statusActivities(in: resolved).last == .working)

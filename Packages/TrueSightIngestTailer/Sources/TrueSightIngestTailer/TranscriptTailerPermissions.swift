@@ -26,6 +26,21 @@ extension TranscriptTailer {
                     )
                 }
             }
+            if let pendingQuestion = checkpoint.pendingQuestion {
+                let marker: ActivityMarker =
+                    pendingQuestion.concurrent
+                    ? .concurrentQuestion
+                    : .question(pendingQuestion.requestID)
+                state.question = SourceActivity(
+                    marker: marker,
+                    date: pendingQuestion.date,
+                    model: pendingQuestion.model
+                )
+                state.lastActivityDate = max(
+                    state.lastActivityDate ?? pendingQuestion.date,
+                    pendingQuestion.date
+                )
+            }
             return
         }
         guard offset > 0 else { return }

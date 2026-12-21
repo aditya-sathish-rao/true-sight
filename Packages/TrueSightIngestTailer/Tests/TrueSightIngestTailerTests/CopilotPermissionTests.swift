@@ -134,6 +134,61 @@ struct CopilotPermissionTests {
         await tailer.shutdown()
     }
 
+    @Test func restoredCopilotWaitKeepsItsModel() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.copilotSessionURL()
+        let tailer = makeCopilotTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+
+        try fixture.append(
+            try [
+                CopilotFixtures.sessionStart(),
+                CopilotFixtures.turnStart(),
+                CopilotFixtures.permissionRequested("p1"),
+            ].joined(separator: "\n") + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 2)
+        fixture.clock.advance(by: TailerDefaults.permissionCandidateGraceSeconds + 0.5)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 3)
+        let checkpoints = await tailer.checkpoints()
+        #expect(checkpoints.first?.pendingPermissionDates?["p1"] != nil)
+        await tailer.shutdown()
+
+        let resumed = makeCopilotTailer(fixture, checkpoints: checkpoints)
+        let resumedRecorder = EventRecorder(resumed.events())
+        await resumed.refresh()
+        let events = await resumedRecorder.wait(forCount: 2)
+        #expect(appeared(in: events).first?.modelName == CopilotFixtures.model)
+        #expect(statusActivities(in: events) == [.waitingForYou])
+        await resumed.shutdown()
+    }
+
+    @Test func copilotCacheWriteTokensAreNotCacheHits() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.copilotSessionURL()
+        let tailer = makeCopilotTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+
+        try fixture.append(
+            try [
+                CopilotFixtures.sessionStart(),
+                CopilotFixtures.usageRecord(cacheRead: 800, cacheWrite: 500),
+            ].joined(separator: "\n") + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        let events = await recorder.wait(forCount: 2)
+        let recorded = try #require(turns(in: events).first)
+        #expect(recorded.cacheHitTokens == 800)
+        #expect(recorded.currentContextTokens == 2_500)
+        await tailer.shutdown()
+    }
+
     @Test func oldTranscriptEndingInPermissionRequestIsNotReconstructed() async throws {
         let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
         defer { fixture.remove() }

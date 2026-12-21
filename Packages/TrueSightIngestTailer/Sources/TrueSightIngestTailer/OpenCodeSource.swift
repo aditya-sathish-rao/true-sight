@@ -121,6 +121,7 @@ struct OpenCodeReader: TranscriptFileReader {
 
     private func turn(from record: OpenCodeRecord, at occurredAt: Date, model: String?) -> SourceTurn? {
         guard
+            record.type == "usage",
             record.inputTokens != nil || record.outputTokens != nil || record.cacheReadTokens != nil,
             let model, !model.isEmpty
         else { return nil }

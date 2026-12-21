@@ -179,7 +179,9 @@ public actor TranscriptTailer: SessionTailing {
                 let entry = reader.ingest(line: headerLine, at: now)
                 projectPath = entry.projectPath
                 provider = entry.provider ?? provider
-                (harnessVersion, seededModel) = (entry.harnessVersion, entry.activity?.model)
+                (harnessVersion, seededModel) = (
+                    entry.harnessVersion, entry.activity?.model ?? entry.modelName ?? entry.turn?.model
+                )
                 if let recorded = entry.nativeSession, !recorded.value.isEmpty {
                     nativeSession = recorded
                 }

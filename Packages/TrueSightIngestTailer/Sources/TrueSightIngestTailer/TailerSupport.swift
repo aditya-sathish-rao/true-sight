@@ -4,23 +4,41 @@ import TrueSightCore
 
 /// A byte offset the tailer resumes from the first time it sees a transcript file.
 public struct TailerCheckpoint: Codable, Sendable, Equatable {
+    public struct PendingQuestion: Codable, Sendable, Equatable {
+        public let date: Date
+        public let requestID: String?
+        public let concurrent: Bool
+        public let model: String?
+
+        public init(date: Date, requestID: String?, concurrent: Bool, model: String?) {
+            self.date = date
+            self.requestID = requestID
+            self.concurrent = concurrent
+            self.model = model
+        }
+    }
+
     public let path: String
     public let offset: UInt64
     /// Confirmed permission request ids that were still waiting at this offset.
     public let pendingPermissionDates: [String: Date]?
     /// Candidate permission request ids that were not yet confirmed at this offset.
     public let candidatePermissionDates: [String: Date]?
+    /// The unresolved question that was still waiting at this offset.
+    public let pendingQuestion: PendingQuestion?
 
     public init(
         path: String,
         offset: UInt64,
         pendingPermissionDates: [String: Date]? = nil,
-        candidatePermissionDates: [String: Date]? = nil
+        candidatePermissionDates: [String: Date]? = nil,
+        pendingQuestion: PendingQuestion? = nil
     ) {
         self.path = path
         self.offset = offset
         self.pendingPermissionDates = pendingPermissionDates
         self.candidatePermissionDates = candidatePermissionDates
+        self.pendingQuestion = pendingQuestion
     }
 }
 

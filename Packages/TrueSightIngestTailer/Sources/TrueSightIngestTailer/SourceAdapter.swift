@@ -99,6 +99,8 @@ struct SourceEntry {
     let parentUUID: String?
     /// The harness version the record names, when it names one.
     let harnessVersion: String?
+    /// The model the record names for the session, when it names one without a turn.
+    let modelName: String?
     /// The model's context window reported by the record, when it names one.
     let modelContextWindow: Int?
     /// The host-native session reference the record names, when it names one.
@@ -113,6 +115,7 @@ struct SourceEntry {
         messageUUID: String? = nil,
         parentUUID: String? = nil,
         harnessVersion: String? = nil,
+        modelName: String? = nil,
         modelContextWindow: Int? = nil,
         nativeSession: NativeSessionReference? = nil,
         outcome: SourceOutcome? = nil
@@ -123,6 +126,7 @@ struct SourceEntry {
         self.messageUUID = messageUUID
         self.parentUUID = parentUUID
         self.harnessVersion = harnessVersion
+        self.modelName = modelName
         self.modelContextWindow = modelContextWindow
         self.nativeSession = nativeSession
         self.outcome = outcome

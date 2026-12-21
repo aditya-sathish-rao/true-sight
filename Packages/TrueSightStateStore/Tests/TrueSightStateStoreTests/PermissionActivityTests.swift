@@ -117,6 +117,55 @@ struct PermissionActivityTests {
         )
     }
 
+    @Test(arguments: [HarnessIdentity.Kind.opencode, .copilotCLI])
+    func usageTurnPreservesWaitingUntilSameTimestampResolution(kind: HarnessIdentity.Kind) async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let store = StoreFixture.pipelines(clock: clock).store
+        await store.apply(.sessionAppeared(Self.session(kind: kind, at: 0)))
+        await store.apply(
+            .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(10))
+        )
+        await store.apply(.turnAppended(StoreFixture.turn(output: 20, at: 25)))
+        await store.apply(
+            .status(sessionID: "session-a", activity: .waitingForYou, occurredAt: StoreFixture.date(25))
+        )
+        var tree = await store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .waitingForYou)
+
+        await store.apply(
+            .status(sessionID: "session-a", activity: .working, occurredAt: StoreFixture.date(25))
+        )
+        tree = await store.tree
+        #expect(tree.workspaces.first?.orchestrator.status == .working)
+        #expect(tree.workspaces.first?.orchestrator.lastTokenAt == StoreFixture.date(25))
+    }
+
+    @Test(arguments: [HarnessIdentity.Kind.opencode, .copilotCLI])
+    func sameTimestampResolutionLeavesWaiting(kind: HarnessIdentity.Kind) async throws {
+        let clock = TestClock(StoreFixture.referenceDate)
+        let store = StoreFixture.pipelines(clock: clock).store
+        await store.apply(.sessionAppeared(Self.session(kind: kind, id: "working-session", at: 0)))
+        await store.apply(.sessionAppeared(Self.session(kind: kind, id: "idle-session", at: 0)))
+        await store.apply(
+            .status(sessionID: "working-session", activity: .waitingForYou, occurredAt: StoreFixture.date(10))
+        )
+        await store.apply(
+            .status(sessionID: "idle-session", activity: .waitingForYou, occurredAt: StoreFixture.date(10))
+        )
+        await store.apply(
+            .status(sessionID: "working-session", activity: .working, occurredAt: StoreFixture.date(10))
+        )
+        await store.apply(
+            .status(sessionID: "idle-session", activity: .idle, occurredAt: StoreFixture.date(10))
+        )
+
+        let tree = await store.tree
+        let workspace = try #require(tree.workspaces.first)
+        let agents = [workspace.orchestrator] + workspace.workers
+        #expect(agents.first { $0.id == "working-session" }?.status == .working)
+        #expect(agents.first { $0.id == "idle-session" }?.status == .idle(since: StoreFixture.date(10)))
+    }
+
     @Test func idleSettlesAndOnlyWorkingStalls() async throws {
         let clock = TestClock(StoreFixture.referenceDate)
         let store = StoreFixture.pipelines(clock: clock).store

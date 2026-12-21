@@ -122,20 +122,19 @@ extension TrueSightStateStore {
         agent: inout AgentRecord,
         maxContextWindow: Int?
     ) {
+        // Usage metadata never answers a permission request. Only explicit status evidence can
+        // resolve a harness permission wait.
         let permissionWait = agent.phase == .waitingForYou && Self.preservesPermissionWait(agent)
         agent.recordActivity(
             at: turn.occurredAt,
             modelName: turn.modelName,
             provider: turn.provider,
             contextTokens: turn.currentContextTokens,
-            maxContextWindow: maxContextWindow
+            maxContextWindow: maxContextWindow,
+            preservingPhase: permissionWait
         )
+        guard !permissionWait else { return }
         applyTurnPhase(turn, to: &agent)
-        if permissionWait {
-            // Usage metadata never answers a permission request. Only explicit status evidence can
-            // resolve a harness permission wait.
-            agent.transition(to: .waitingForYou, at: turn.occurredAt)
-        }
     }
 
     private func applyTurnPhase(_ turn: TurnAppended, to agent: inout AgentRecord) {
@@ -279,7 +278,7 @@ extension TrueSightStateStore {
         guard let location = agentLocation(forID: agentID) else { return }
         var agent = location.agent
         guard let phase = Self.terminalPhase(for: status) ?? Self.activePhase(for: status) else { return }
-        agent.transition(to: phase, at: occurredAt)
+        agent.transition(to: phase, at: occurredAt, resolvingWait: true)
         replace(agent, at: location.projectPath)
     }
 
