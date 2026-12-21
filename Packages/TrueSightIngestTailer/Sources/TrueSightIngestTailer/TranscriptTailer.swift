@@ -313,7 +313,21 @@ extension TranscriptTailer {
             state.pending.append(data)
             drain(&state, now: now)
         }
+        checkPermissionPrompt(for: file, state: &state, now: now)
         files[file.path] = state
+    }
+
+    private func checkPermissionPrompt(for file: SourceFile, state: inout FileState, now: Date) {
+        guard state.sourceKind == .claudeCode, state.question == nil,
+            now.timeIntervalSince(file.modificationDate) < TailerDefaults.sessionEndedIdleSeconds,
+            let attributes = try? FileManager.default.attributesOfItem(atPath: file.path + ".true-sight-wait"),
+            let date = attributes[.modificationDate] as? Date, date > file.modificationDate, date <= now
+        else { return }
+        // Claude's permission notification has no tool ID. The next result or newer activity clears it.
+        var signals = TranscriptSignals()
+        let entry = SourceEntry().reporting(.question(nil), at: date, model: state.lastModelName)
+        signals.observe(entry, state: &state, now: now)
+        publish(signals, state: &state)
     }
 
     private func rewind(_ state: inout FileState, with adapter: any TranscriptSourceAdapter) {

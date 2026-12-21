@@ -137,3 +137,36 @@ extension TranscriptSignalTests {
         #expect(results == [.failed])
     }
 }
+
+extension TranscriptSignalTests {
+    @Test(arguments: [true, false])
+    func claudePermissionWaitClearsOnToolResult(stale: Bool) async throws {
+        let fixture = try TailerFixture()
+        defer { fixture.remove() }
+        let file = fixture.sessionURL(session: "claude")
+        let marker = file.appendingPathExtension("true-sight-wait")
+        try fixture.append(
+            #"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash"}]}}"# + "\n",
+            to: file)
+        try Data().write(to: marker)
+        let now = fixture.clock.now()
+        try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-2)], ofItemAtPath: file.path)
+        let date = now.addingTimeInterval(stale ? -3 : -1)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: marker.path)
+        let tailer = TranscriptTailer(sources: [.claudeCode(root: fixture.root)], clock: { fixture.clock.now() })
+        let stream = tailer.events()
+        await tailer.refresh()
+        await tailer.refresh()
+        try fixture.append(
+            #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b"}]}}"# + "\n",
+            to: file)
+        await tailer.refresh()
+        await tailer.shutdown()
+        var states: [TranscriptActivity] = []
+        for await event in stream {
+            if case .status("claude", let activity, _) = event { states.append(activity) }
+            if case .turnAppended = event { Issue.record("Permission events must not add usage") }
+        }
+        #expect(states == (stale ? [] : [.waitingForYou, .working]))
+    }
+}

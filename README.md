@@ -108,6 +108,30 @@ xattr -dr com.apple.quarantine "/Applications/True Sight.app"
 
 Open **True Sight** from Applications. The cask token is `true-sight`.
 
+### Optional Claude Code permission alerts
+
+To show **Waiting for you** when Claude Code sends a permission notification, merge this into `~/.claude/settings.json`. If `hooks.Notification` already exists, append the matcher to its array. Restart Claude Code. Remove just this matcher to disable it.
+
+```json
+{
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=$(/usr/bin/plutil -extract transcript_path raw -o - - 2>/dev/null) && [ -f \"$p\" ] && /usr/bin/touch \"$p.true-sight-wait\" || :"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Claude usually sends the notification after about six seconds. The hook updates an empty marker beside the transcript. It saves no message content and makes no permission decisions. True Sight clears the wait on the next tool result or newer activity. A long-running tool can still appear to be waiting until its result arrives.
+
 ## Private by default
 
 True Sight reads session metadata on your Mac. It stores provider keys in the macOS Keychain. The optional proxy listens only on `127.0.0.1` and forwards requests to the configured provider.
