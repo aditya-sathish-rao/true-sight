@@ -58,12 +58,14 @@ Select an agent to jump to its session or project folder. Drag the popover away 
 
 ## Install
 
-True Sight requires **macOS 14 Sonoma or later**. The first Mac download is still in development. Check [Releases](https://github.com/aditya-sathish-rao/true-sight/releases) for availability or [build from source](#build-from-source) today.
+True Sight requires **macOS 14 Sonoma or later**. Download the latest DMG from [Releases](https://github.com/aditya-sathish-rao/true-sight/releases), or [build from source](#build-from-source).
 
-When the DMG is available, open it, drag **True Sight** to **Applications**, then launch it. Click the bolt in the menu bar to see your agents.
+When installing from the DMG, open it, drag **True Sight** to **Applications**, then launch it. Click the bolt in the menu bar to see your agents.
+
+True Sight is currently **ad-hoc signed and not notarized**. If you download the DMG directly, macOS may warn that the developer cannot be verified. Open **System Settings > Privacy & Security** and choose **Open Anyway**, or install with Homebrew below to avoid the warning.
 
 <details>
-<summary>Install with Homebrew after the first release</summary>
+<summary>Install with Homebrew</summary>
 
 Add the True Sight tap once.
 
@@ -268,7 +270,7 @@ export NOTARY_PROFILE="truesight-notary"
 
 Then create tag `v0.1.0`, upload `build/TrueSight-0.1.0.dmg` to that GitHub release, and commit the updated `Casks/true-sight.rb`. Users install with `brew tap aditya-sathish-rao/true-sight https://github.com/aditya-sathish-rao/true-sight.git` and `brew install true-sight`.
 
-For a local unsigned DMG only, set `ALLOW_UNSIGNED_RELEASE=1`. It is not distributable because Gatekeeper will warn on it.
+For an ad-hoc signed release without notarization, set `ADHOC_RELEASE=1`. This builds the DMG and updates the cask SHA-256, but direct DMG downloads will still require approval in System Settings > Privacy & Security. For a local test DMG only, set `ALLOW_UNSIGNED_RELEASE=1`; it is not distributable.
 
 ## Documentation
 

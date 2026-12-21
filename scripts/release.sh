@@ -22,16 +22,28 @@ if [[ ! "$VERSION" =~ ^[0-9A-Za-z._-]+$ ]]; then
 fi
 
 ALLOW_UNSIGNED="${ALLOW_UNSIGNED_RELEASE:-0}"
+ADHOC="${ADHOC_RELEASE:-0}"
 SIGN=0
 NOTARIZE=0
+PUBLISHABLE=0
 
-if [[ "$ALLOW_UNSIGNED" == "1" ]]; then
+if [[ "$ADHOC" == "1" ]]; then
+  if [[ -n "${DEVELOPER_ID_APP:-}" || -n "${NOTARY_PROFILE:-}" ]]; then
+    echo "error: ADHOC_RELEASE=1 cannot be combined with DEVELOPER_ID_APP or NOTARY_PROFILE." >&2
+    exit 1
+  fi
+  echo "warning: ADHOC_RELEASE=1 builds an ad-hoc signed DMG; it is not notarized and direct downloads will trigger Gatekeeper warnings." >&2
+  PUBLISHABLE=1
+elif [[ "$ALLOW_UNSIGNED" == "1" ]]; then
   echo "warning: ALLOW_UNSIGNED_RELEASE=1 builds a local DMG only; it is not distributable." >&2
   if [[ -n "${DEVELOPER_ID_APP:-}" ]]; then
     SIGN=1
   fi
   if [[ -n "${NOTARY_PROFILE:-}" ]]; then
     NOTARIZE=1
+  fi
+  if [[ "$SIGN" == "1" && "$NOTARIZE" == "1" ]]; then
+    PUBLISHABLE=1
   fi
 else
   if [[ -z "${DEVELOPER_ID_APP:-}" ]]; then
@@ -51,6 +63,7 @@ else
   fi
   SIGN=1
   NOTARIZE=1
+  PUBLISHABLE=1
 fi
 
 if [[ "$SIGN" == "1" ]]; then
@@ -81,6 +94,7 @@ xcodebuild \
   ARCHS="arm64 x86_64" \
   ONLY_ACTIVE_ARCH=NO \
   MARKETING_VERSION="$VERSION" \
+  CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
   build
 
 if [[ ! -d "$APP_PATH" || ! -d "$WIDGET_APPEX" ]]; then
@@ -123,8 +137,17 @@ if [[ "$SIGN" == "1" ]]; then
   echo "==> Verifying code signatures"
   codesign --verify --strict --verbose=2 "$WIDGET_APPEX"
   codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+elif [[ "$ADHOC" == "1" ]]; then
+  echo "==> Verifying ad-hoc signatures"
+  codesign --verify --strict --verbose=2 "$WIDGET_APPEX"
+  codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+  SIGNATURE_INFO="$(codesign -dv --verbose=4 "$APP_PATH" 2>&1)"
+  if ! grep -q "Signature=adhoc" <<< "$SIGNATURE_INFO"; then
+    echo "error: expected an ad-hoc signature on $APP_PATH" >&2
+    exit 1
+  fi
 else
-  echo "==> Skipping Developer ID signing (ALLOW_UNSIGNED_RELEASE=1)"
+  echo "==> Skipping signing (ALLOW_UNSIGNED_RELEASE=1)"
 fi
 
 STAGING_DIR="$(mktemp -d)"
@@ -162,13 +185,15 @@ if [[ "$NOTARIZE" == "1" ]]; then
     echo "==> Verifying Gatekeeper accepts the DMG"
     spctl --assess --type open --context context:primary-signature --verbose=4 "$DMG_PATH"
   fi
+elif [[ "$ADHOC" == "1" ]]; then
+  echo "warning: ad-hoc build is not notarized; direct downloads may need approval in System Settings > Privacy & Security." >&2
 else
   echo "warning: notarization skipped; this DMG will trigger Gatekeeper warnings." >&2
 fi
 
 SHA256="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"
 
-if [[ "$NOTARIZE" == "1" ]]; then
+if [[ "$PUBLISHABLE" == "1" ]]; then
   CASK_PATH="$ROOT_DIR/Casks/true-sight.rb"
   if [[ -f "$CASK_PATH" ]]; then
     sed -E -i '' \
@@ -184,6 +209,9 @@ echo "Release DMG: $DMG_PATH"
 echo "SHA-256:     $SHA256"
 if [[ "$NOTARIZE" == "1" ]]; then
   echo "Next: create tag v${VERSION}, upload TrueSight-${VERSION}.dmg to the GitHub release, and commit Casks/true-sight.rb."
+elif [[ "$ADHOC" == "1" ]]; then
+  echo "Ad-hoc signed, not notarized. Next: create tag v${VERSION}, upload TrueSight-${VERSION}.dmg to the GitHub release, and commit Casks/true-sight.rb."
+  echo "Direct DMG downloads may require approval in System Settings > Privacy & Security."
 else
   echo "This DMG is unsigned and not notarized. Do not publish it."
 fi
