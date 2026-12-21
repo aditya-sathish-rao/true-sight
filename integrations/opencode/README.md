@@ -67,7 +67,7 @@ The model string is the bare OpenCode `model.id` so it matches True Sight's pric
 
 ## Usage counters
 
-OpenCode's `session.usage.updated` event carries cumulative session counters, not a per-update delta. The plugin tracks the last cumulative input, output and cache-read counters per session and emits a `usage` record only for a positive increase. If any counter decreases, the plugin treats the event as the start of a new counter epoch: it resets the baseline to zero and emits the current cumulative totals, including any counters that increased in the same event. Token values are emitted only when they are non-negative integers. `reasoning` and `cache.write` are not part of the shared True Sight record format and are not written.
+OpenCode's `session.usage.updated` event carries cumulative session counters, not a per-update delta. The plugin tracks the last cumulative input, output and cache-read counters per session and emits a `usage` record only for a positive increase. If any counter decreases, the plugin treats the event as the start of a new counter epoch: it resets the baseline to zero and emits the current cumulative totals, including any counters that increased in the same event. Token values are emitted only when they are non-negative safe integers. `reasoning` and `cache.write` are not part of the shared True Sight record format and are not written.
 
 The baseline is shared in memory by all plugin instances loaded for the same output root. It lasts until every instance for that root has stopped; a later instance treats the first usage event for a session as a fresh baseline, so it may include totals accumulated before the reload.
 
