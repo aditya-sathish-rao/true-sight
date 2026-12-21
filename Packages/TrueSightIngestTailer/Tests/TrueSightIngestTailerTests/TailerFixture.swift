@@ -8,6 +8,8 @@ struct TailerFixture {
     let root: URL
     let piRoot: URL
     let codexRoot: URL
+    let openCodeRoot: URL
+    let copilotRoot: URL
     let clock: TestClock
 
     init(clock: TestClock = TestClock(start: Date())) throws {
@@ -16,12 +18,16 @@ struct TailerFixture {
         let root = temporary.appending(path: name, directoryHint: .isDirectory)
         let piRoot = temporary.appending(path: "\(name)-pi", directoryHint: .isDirectory)
         let codexRoot = temporary.appending(path: "\(name)-codex", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: piRoot, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: codexRoot, withIntermediateDirectories: true)
+        let openCodeRoot = temporary.appending(path: "\(name)-opencode", directoryHint: .isDirectory)
+        let copilotRoot = temporary.appending(path: "\(name)-copilot", directoryHint: .isDirectory)
+        for directory in [root, piRoot, codexRoot, openCodeRoot, copilotRoot] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
         self.root = root
         self.piRoot = piRoot
         self.codexRoot = codexRoot
+        self.openCodeRoot = openCodeRoot
+        self.copilotRoot = copilotRoot
         self.clock = clock
     }
 
@@ -41,6 +47,17 @@ struct TailerFixture {
     func piSessionURL(session: String, project: String = "--Users-dev-workspace--") -> URL {
         piRoot.appending(path: project, directoryHint: .isDirectory)
             .appending(path: "2026-11-18T10-00-00-000Z_\(session).jsonl")
+    }
+
+    /// `~/Library/Application Support/True Sight/opencode/<session>.jsonl`.
+    func openCodeSessionURL(session: String = "ses_123") -> URL {
+        openCodeRoot.appending(path: "\(session).jsonl")
+    }
+
+    /// `~/.copilot/session-state/<session>/events.jsonl`.
+    func copilotSessionURL(session: String = "copilot-session-1") -> URL {
+        copilotRoot.appending(path: session, directoryHint: .isDirectory)
+            .appending(path: "events.jsonl")
     }
 
     /// `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl`.
@@ -92,6 +109,8 @@ struct TailerFixture {
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.removeItem(at: piRoot)
         try? FileManager.default.removeItem(at: codexRoot)
+        try? FileManager.default.removeItem(at: openCodeRoot)
+        try? FileManager.default.removeItem(at: copilotRoot)
     }
 }
 

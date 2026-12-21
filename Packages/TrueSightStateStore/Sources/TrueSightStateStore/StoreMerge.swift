@@ -92,14 +92,7 @@ extension TrueSightStateStore {
             currentWindow: agent.maxContextWindow,
             newModel: turn.modelName
         )
-        agent.recordActivity(
-            at: turn.occurredAt,
-            modelName: turn.modelName,
-            provider: turn.provider,
-            contextTokens: turn.currentContextTokens,
-            maxContextWindow: turnWindow
-        )
-        applyTurnPhase(turn, to: &agent)
+        recordTurnActivity(turn, agent: &agent, maxContextWindow: turnWindow)
         let providerChanged = turn.provider != nil && agent.provider != previousProvider
         let modelChanged = agent.modelName != previousModelName
         if providerChanged || modelChanged {
@@ -124,9 +117,37 @@ extension TrueSightStateStore {
         replace(agent, at: location.projectPath)
     }
 
+    private func recordTurnActivity(
+        _ turn: TurnAppended,
+        agent: inout AgentRecord,
+        maxContextWindow: Int?
+    ) {
+        let permissionWait = agent.phase == .waitingForYou && Self.preservesPermissionWait(agent)
+        agent.recordActivity(
+            at: turn.occurredAt,
+            modelName: turn.modelName,
+            provider: turn.provider,
+            contextTokens: turn.currentContextTokens,
+            maxContextWindow: maxContextWindow
+        )
+        applyTurnPhase(turn, to: &agent)
+        if permissionWait {
+            // Usage metadata never answers a permission request. Only explicit status evidence can
+            // resolve a harness permission wait.
+            agent.transition(to: .waitingForYou, at: turn.occurredAt)
+        }
+    }
+
     private func applyTurnPhase(_ turn: TurnAppended, to agent: inout AgentRecord) {
         guard turn.awaitsUser else { return }
         agent.transition(to: .idle(since: turn.occurredAt), at: turn.occurredAt)
+    }
+
+    private static func preservesPermissionWait(_ agent: AgentRecord) -> Bool {
+        switch agent.harness?.kind {
+        case .opencode, .copilotCLI: true
+        default: false
+        }
     }
 
     func merge(sessionEnded sessionID: String, at occurredAt: Date) {

@@ -21,6 +21,7 @@ public actor TranscriptTailer: SessionTailing {
     let sink = TailerEventSink()
     let infoByKind: [TranscriptSourceKind: TranscriptSourceInfo]
     private var initialOffsets: [String: UInt64]
+    let initialCheckpoints: [String: TailerCheckpoint]
     var files: [String: FileState] = [:]
     private var watchers: [String: TranscriptFileWatcher] = [:]
     /// Record id to the session that wrote it, so a sidechain turn can name its parent session.
@@ -69,6 +70,10 @@ public actor TranscriptTailer: SessionTailing {
             checkpoints.map { ($0.path, $0.offset) },
             uniquingKeysWith: { _, latest in latest }
         )
+        self.initialCheckpoints = Dictionary(
+            checkpoints.map { ($0.path, $0) },
+            uniquingKeysWith: { _, latest in latest }
+        )
     }
 
     private static func adapter(
@@ -85,6 +90,10 @@ public actor TranscriptTailer: SessionTailing {
             AntigravityAdapter(root: source.root, pricing: pricing, now: clock)
         case .codex:
             CodexAdapter(root: source.root, pricing: pricing, now: clock)
+        case .opencode:
+            OpenCodeAdapter(root: source.root, now: clock)
+        case .copilotCLI:
+            CopilotCLIAdapter(root: source.root, now: clock)
         }
     }
 
@@ -140,6 +149,7 @@ public actor TranscriptTailer: SessionTailing {
             cancelWatcher(for: path)
         }
 
+        confirmCandidatePermissions(now: now)
         resolvePendingParents()
         endIdleSessions(now: now)
         updateWatchers(discovered, now: now)
@@ -155,6 +165,7 @@ public actor TranscriptTailer: SessionTailing {
         var projectPath: String?
         var provider = adapter.info.provider
         var harnessVersion: String?
+        var seededModel: String?
         var nativeSession = Self.defaultNativeSession(
             kind: adapter.info.kind,
             sessionID: file.sessionID
@@ -166,16 +177,14 @@ public actor TranscriptTailer: SessionTailing {
             if let headerLine = Self.firstLine(of: file.url) {
                 let entry = reader.ingest(line: headerLine, at: now)
                 projectPath = entry.projectPath
-                if let entryProvider = entry.provider {
-                    provider = entryProvider
-                }
-                harnessVersion = entry.harnessVersion
+                provider = entry.provider ?? provider
+                (harnessVersion, seededModel) = (entry.harnessVersion, entry.activity?.model)
                 if let recorded = entry.nativeSession, !recorded.value.isEmpty {
                     nativeSession = recorded
                 }
             }
         }
-        return FileState(
+        var state = FileState(
             sourceKind: adapter.info.kind,
             provider: provider,
             transport: adapter.info.capabilities.transport.harnessTransport,
@@ -185,7 +194,7 @@ public actor TranscriptTailer: SessionTailing {
             harnessVersion: harnessVersion,
             nativeSession: nativeSession,
             modelContextWindow: nil,
-            lastModelName: nil,
+            lastModelName: seededModel,
             reader: reader,
             offset: offset,
             pending: Data(),
@@ -199,6 +208,10 @@ public actor TranscriptTailer: SessionTailing {
             appearanceDirty: false,
             replaying: offset == 0
         )
+        if offset > 0 {
+            restoreActivityState(for: file, offset: offset, from: adapter, into: &state, now: now)
+        }
+        return state
     }
 
     /// A source's own file identity is the native reference until a record names a better one.
@@ -213,6 +226,7 @@ public actor TranscriptTailer: SessionTailing {
         case .piAgent: host = .piAgent
         case .codex: host = .codexCLI
         case .antigravity: host = .antigravity
+        case .opencode, .copilotCLI: host = .generic
         }
         return NativeSessionReference(host: host, kind: .id, value: sessionID)
     }
@@ -318,6 +332,9 @@ extension TranscriptTailer {
 
     private func rewind(_ state: inout FileState, with adapter: any TranscriptSourceAdapter) {
         state.question = nil
+        state.pendingPermissions = [:]
+        state.candidatePermissions = [:]
+        state.lastActivityDate = nil
         state.offset = 0
         state.pending = Data()
         state.reader = adapter.makeReader()

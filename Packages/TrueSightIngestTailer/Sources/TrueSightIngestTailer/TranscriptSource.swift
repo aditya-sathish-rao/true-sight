@@ -7,6 +7,8 @@ public enum TranscriptSourceKind: String, Codable, Sendable, CaseIterable {
     case piAgent = "pi"
     case antigravity
     case codex
+    case opencode
+    case copilotCLI = "copilot-cli"
 }
 
 /// How a source's kind and transport are named on a session's harness identity.
@@ -17,6 +19,8 @@ extension TranscriptSourceKind {
         case .piAgent: .piAgent
         case .antigravity: .antigravity
         case .codex: .codex
+        case .opencode: .opencode
+        case .copilotCLI: .copilotCLI
         }
     }
 }
@@ -95,6 +99,12 @@ public struct TranscriptSource: Sendable, Equatable {
     public static let defaultCodexRoot = FileManager.default.homeDirectoryForCurrentUser
         .appending(path: ".codex/sessions", directoryHint: .isDirectory)
 
+    public static let defaultCopilotRoot = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: ".copilot/session-state", directoryHint: .isDirectory)
+
+    public static let defaultOpenCodeRoot = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: "Library/Application Support/True Sight/opencode", directoryHint: .isDirectory)
+
     public static func claudeCode(root: URL = defaultClaudeCodeRoot) -> TranscriptSource {
         TranscriptSource(kind: .claudeCode, root: root)
     }
@@ -111,8 +121,18 @@ public struct TranscriptSource: Sendable, Equatable {
         TranscriptSource(kind: .codex, root: root)
     }
 
+    public static func copilotCLI(root: URL = defaultCopilotRoot) -> TranscriptSource {
+        TranscriptSource(kind: .copilotCLI, root: root)
+    }
+
+    public static func opencode(root: URL = defaultOpenCodeRoot) -> TranscriptSource {
+        TranscriptSource(kind: .opencode, root: root)
+    }
+
     /// Every harness True Sight reads today.
-    public static let defaults: [TranscriptSource] = [.claudeCode(), .pi(), .antigravity(), .codex()]
+    public static let defaults: [TranscriptSource] = [
+        .claudeCode(), .pi(), .antigravity(), .codex(), .opencode(), .copilotCLI(),
+    ]
 }
 
 /// What one configured source is, so a consumer can tell an unavailable value from a missing one.

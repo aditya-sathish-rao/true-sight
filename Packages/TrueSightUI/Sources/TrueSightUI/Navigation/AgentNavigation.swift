@@ -188,6 +188,7 @@ public enum AgentNavigation {
         case .codex: ["codex"]
         case .antigravity: ["antigravity"]
         case .opencode: ["opencode"]
+        case .copilotCLI: ["copilot"]
         case .generic: []
         }
     }

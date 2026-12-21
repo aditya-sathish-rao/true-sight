@@ -171,7 +171,12 @@ public actor TrueSightStateStore {
         case .turnAppended(let turn):
             merge(turn: turn)
         case .status(let sessionID, let activity, let occurredAt):
-            let status: AgentStatus = activity == .waitingForYou ? .waitingForYou : .working
+            let status: AgentStatus =
+                switch activity {
+                case .working: .working
+                case .waitingForYou: .waitingForYou
+                case .idle: .idle(since: occurredAt)
+                }
             merge(status: status, for: sessionID, at: occurredAt)
         case .runOutcome(let outcome):
             merge(outcome: outcome)

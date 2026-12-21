@@ -43,8 +43,9 @@ private struct MetadataOnlyReader: TranscriptFileReader {
 @Test func everySourceDeclaresWhatItCanSupply() {
     let tailer = TranscriptTailer()
     let sources = tailer.sources
-    #expect(sources.map(\.kind) == [.claudeCode, .piAgent, .antigravity, .codex])
-    #expect(sources.map(\.provider) == ["anthropic", "", "google", "openai"])
+    #expect(sources.map(\.kind) == [.claudeCode, .piAgent, .antigravity, .codex, .opencode, .copilotCLI])
+    #expect(sources.map(\.provider) == ["anthropic", "", "google", "openai", "", ""])
+    #expect(sources.map(\.displayName) == ["Claude Code", "pi", "Antigravity", "Codex", "OpenCode", "Copilot CLI"])
 
     let claude = sources[0].capabilities
     #expect(claude.transport == .appendOnlyJSONLFile)
@@ -78,6 +79,26 @@ private struct MetadataOnlyReader: TranscriptFileReader {
     #expect(codexCapabilities.providesCost == false)
     #expect(codexCapabilities.providesParentSessionLink == false)
     #expect(codexCapabilities.providesCompactionMarkers == false)
+
+    for index in [4, 5] {
+        let capabilities = sources[index].capabilities
+        #expect(capabilities.transport == .appendOnlyJSONLFile)
+        #expect(capabilities.checkpoint == .byteOffset)
+        #expect(capabilities.providesUsage)
+        #expect(capabilities.providesCost == false)
+        #expect(capabilities.providesParentSessionLink == false)
+        #expect(capabilities.providesCompactionMarkers == false)
+    }
+}
+
+@Test func newSourcesHaveFactoriesRootsAndHarnessKinds() {
+    #expect(TranscriptSourceKind.opencode.harnessKind == .opencode)
+    #expect(TranscriptSourceKind.copilotCLI.harnessKind == .copilotCLI)
+    #expect(TranscriptSource.opencode().kind == .opencode)
+    #expect(TranscriptSource.copilotCLI().kind == .copilotCLI)
+    #expect(TranscriptSource.defaultOpenCodeRoot.path.hasSuffix("Library/Application Support/True Sight/opencode"))
+    #expect(TranscriptSource.defaultCopilotRoot.path.hasSuffix(".copilot/session-state"))
+    #expect(TranscriptSource.defaults.map(\.kind) == TranscriptSourceKind.allCases)
 }
 
 @Test func claudeCostsAreReportedAsLocalEstimates() async throws {

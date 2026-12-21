@@ -12,6 +12,7 @@ public struct HarnessIdentity: Codable, Sendable, Equatable, Hashable {
         case codex
         case antigravity
         case opencode
+        case copilotCLI = "copilot-cli"
         case generic
 
         public var name: String {
@@ -20,7 +21,8 @@ public struct HarnessIdentity: Codable, Sendable, Equatable, Hashable {
             case .piAgent: "pi"
             case .codex: "Codex"
             case .antigravity: "Antigravity"
-            case .opencode: "opencode"
+            case .opencode: "OpenCode"
+            case .copilotCLI: "Copilot CLI"
             case .generic: "Unidentified harness"
             }
         }

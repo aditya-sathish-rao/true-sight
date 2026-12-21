@@ -6,10 +6,21 @@ import TrueSightCore
 public struct TailerCheckpoint: Codable, Sendable, Equatable {
     public let path: String
     public let offset: UInt64
+    /// Confirmed permission request ids that were still waiting at this offset.
+    public let pendingPermissionDates: [String: Date]?
+    /// Candidate permission request ids that were not yet confirmed at this offset.
+    public let candidatePermissionDates: [String: Date]?
 
-    public init(path: String, offset: UInt64) {
+    public init(
+        path: String,
+        offset: UInt64,
+        pendingPermissionDates: [String: Date]? = nil,
+        candidatePermissionDates: [String: Date]? = nil
+    ) {
         self.path = path
         self.offset = offset
+        self.pendingPermissionDates = pendingPermissionDates
+        self.candidatePermissionDates = candidatePermissionDates
     }
 }
 
@@ -19,6 +30,7 @@ public enum TailerDefaults {
     public static let sessionEndedIdleSeconds: TimeInterval = 600
 
     static let sweepSeconds: TimeInterval = 2
+    static let permissionCandidateGraceSeconds: TimeInterval = sweepSeconds
     static let transcriptExtension = "jsonl"
     static let subagentsDirectory = "subagents"
 }
@@ -69,6 +81,17 @@ final class TranscriptFileWatcher: @unchecked Sendable {
     }
 }
 
+struct PendingPermission {
+    let date: Date
+    let model: String?
+}
+
+struct PermissionCandidate {
+    let requestedAt: Date
+    let model: String?
+    let observedAt: Date
+}
+
 /// What the tailer keeps for one transcript file.
 struct FileState {
     let sourceKind: TranscriptSourceKind
@@ -87,6 +110,12 @@ struct FileState {
     /// The last model named on a turn, so a re-published appearance still describes the session.
     var lastModelName: String?
     var question: SourceActivity?
+    /// Confirmed permission requests still waiting for a matching reply.
+    var pendingPermissions: [String: PendingPermission] = [:]
+    /// Copilot candidates: a request the hook wrote before automatic approval checks may resolve it.
+    var candidatePermissions: [String: PermissionCandidate] = [:]
+    /// The newest activity marker date already applied, so older replay cannot move state backwards.
+    var lastActivityDate: Date?
     var reader: any TranscriptFileReader
     var offset: UInt64
     var pending: Data
