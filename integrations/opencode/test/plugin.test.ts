@@ -24,7 +24,7 @@ type EventStream = unknown[] | ((signal: AbortSignal) => AsyncIterable<unknown>)
 
 function fakeContext(
   events: EventStream,
-  options: { failSubscribe?: boolean; directory?: string } = {},
+  options: { failSubscribe?: boolean; directory?: string | null } = {},
 ) {
   let receivedOptions: Record<string, unknown> | undefined
   let finished!: () => void
@@ -33,7 +33,8 @@ function fakeContext(
   })
 
   const ctx = {
-    location: { directory: options.directory ?? "/fallback/project" },
+    location:
+      options.directory === null ? undefined : { directory: options.directory ?? "/fallback/project" },
     event: {
       subscribe(subscribeOptions: Record<string, unknown>) {
         receivedOptions = subscribeOptions
@@ -400,6 +401,91 @@ test("plugin instances share usage baselines and normalize each event once by ou
         ["u2", 500, 50, 10],
         ["u3", 100, 10, 5],
       ],
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("plugin instances resolve a missing workspace from the handling instance", async () => {
+  const root = await tempDir()
+  try {
+    const t0 = Date.UTC(2026, 11, 21, 9, 0, 0)
+    const workingEvent = {
+      id: "resume_1",
+      created: t0,
+      type: "session.execution.started",
+      data: { sessionID: "ses_resumed" },
+    }
+
+    const first = createTrueSightPlugin({ root })
+    const firstContext = fakeContext([], { directory: "/example/project-a" })
+    const firstCleanup = first.setup(firstContext.ctx)
+    await firstContext.done
+
+    const second = createTrueSightPlugin({ root })
+    const secondContext = fakeContext([workingEvent], { directory: "/example/project-b" })
+    const secondCleanup = second.setup(secondContext.ctx)
+    await secondContext.done
+    await firstCleanup()
+    await secondCleanup()
+
+    const raw = await readFile(join(root, "ses_resumed.jsonl"), "utf8")
+    const records = raw.trimEnd().split("\n").map((line) => JSON.parse(line))
+    assert.deepEqual(
+      records.map((record) => [record.id, record.workspace]),
+      [["resume_1", "/example/project-b"]],
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("a later instance can resolve an event the first instance could not place", async () => {
+  const root = await tempDir()
+  try {
+    const t0 = Date.UTC(2026, 11, 21, 9, 0, 0)
+    const workingEvent = {
+      id: "resume_2",
+      created: t0,
+      type: "session.execution.started",
+      data: { sessionID: "ses_unplaced" },
+    }
+    let processedFirst!: () => void
+    const firstProcessed = new Promise<void>((resolve) => {
+      processedFirst = resolve
+    })
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+
+    const first = createTrueSightPlugin({ root })
+    const firstContext = fakeContext(
+      async function* () {
+        yield workingEvent
+        processedFirst()
+        await firstGate
+      },
+      { directory: null },
+    )
+    const firstCleanup = first.setup(firstContext.ctx)
+    await firstProcessed
+
+    const second = createTrueSightPlugin({ root })
+    const secondContext = fakeContext([workingEvent], { directory: "/example/project-b" })
+    const secondCleanup = second.setup(secondContext.ctx)
+    await secondContext.done
+    releaseFirst()
+    await firstContext.done
+    await firstCleanup()
+    await secondCleanup()
+
+    const raw = await readFile(join(root, "ses_unplaced.jsonl"), "utf8")
+    const records = raw.trimEnd().split("\n").map((line) => JSON.parse(line))
+    assert.deepEqual(
+      records.map((record) => [record.id, record.workspace]),
+      [["resume_2", "/example/project-b"]],
     )
   } finally {
     await rm(root, { recursive: true, force: true })

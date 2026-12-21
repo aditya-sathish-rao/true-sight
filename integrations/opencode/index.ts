@@ -8,11 +8,17 @@ import {
 import { createRecordWriter, defaultRoot } from "./writer.ts"
 
 const SHARED_NORMALIZERS_KEY = Symbol.for("true-sight.opencode.normalizers")
+const MAX_RESULTS = 512
 
 interface SharedNormalizer {
   normalizer: Normalizer
   instances: number
   results: Map<string, OpenCodeRecord | null>
+}
+
+interface EventIdentity {
+  key: string
+  sessionID: string
 }
 
 function sharedNormalizers(): Map<string, SharedNormalizer> {
@@ -24,7 +30,7 @@ function sharedNormalizers(): Map<string, SharedNormalizer> {
   return normalizers
 }
 
-function eventKey(event: unknown): string | null {
+function eventIdentity(event: unknown): EventIdentity | null {
   if (typeof event !== "object" || event === null) return null
   const id = (event as Record<string, unknown>).id
   const data = (event as Record<string, unknown>).data
@@ -32,15 +38,15 @@ function eventKey(event: unknown): string | null {
   if (typeof data !== "object" || data === null) return null
   const sessionID = (data as Record<string, unknown>).sessionID
   if (typeof sessionID !== "string" || sessionID.length === 0) return null
-  return JSON.stringify([sessionID, id])
+  return { key: JSON.stringify([sessionID, id]), sessionID }
 }
 
-function acquireNormalizer(root: string, fallbackWorkspace?: string): SharedNormalizer {
+function acquireNormalizer(root: string): SharedNormalizer {
   const normalizers = sharedNormalizers()
   let shared = normalizers.get(root)
   if (!shared) {
     shared = {
-      normalizer: createNormalizer({ fallbackWorkspace }),
+      normalizer: createNormalizer(),
       instances: 0,
       results: new Map<string, OpenCodeRecord | null>(),
     }
@@ -58,11 +64,36 @@ function releaseNormalizer(root: string): void {
   if (shared.instances <= 0) normalizers.delete(root)
 }
 
-function normalizeOnce(shared: SharedNormalizer, event: unknown): OpenCodeRecord | null {
-  const key = eventKey(event)
-  if (key !== null && shared.results.has(key)) return shared.results.get(key) ?? null
-  const record = shared.normalizer.normalize(event)
-  if (key !== null) shared.results.set(key, record)
+function rememberResult(
+  results: Map<string, OpenCodeRecord | null>,
+  key: string,
+  record: OpenCodeRecord | null,
+): void {
+  results.set(key, record)
+  if (results.size > MAX_RESULTS) {
+    const oldest = results.keys().next().value
+    if (oldest !== undefined) results.delete(oldest)
+  }
+}
+
+function normalizeOnce(
+  shared: SharedNormalizer,
+  event: unknown,
+  fallbackWorkspace?: string,
+): OpenCodeRecord | null {
+  const identity = eventIdentity(event)
+  if (identity !== null) {
+    const cached = shared.results.get(identity.key)
+    if (cached !== undefined) return cached
+  }
+  const record = shared.normalizer.normalize(event, fallbackWorkspace)
+  if (identity !== null) {
+    const missingWorkspace =
+      record === null &&
+      !(typeof fallbackWorkspace === "string" && fallbackWorkspace.length > 0) &&
+      !shared.normalizer.hasWorkspace(identity.sessionID)
+    if (!missingWorkspace) rememberResult(shared.results, identity.key, record)
+  }
   return record
 }
 
@@ -77,9 +108,10 @@ export function createTrueSightPlugin(options: TrueSightPluginOptions = {}) {
       const controller = new AbortController()
       const root = options.root ?? defaultRoot()
       const writer = createRecordWriter({ root })
+      const directory = ctx?.location?.directory
       const fallbackWorkspace =
-        typeof ctx?.location?.directory === "string" ? ctx.location.directory : undefined
-      const shared = acquireNormalizer(root, fallbackWorkspace)
+        typeof directory === "string" && directory.length > 0 ? directory : undefined
+      const shared = acquireNormalizer(root)
       let released = false
 
       const watch = async () => {
@@ -90,7 +122,7 @@ export function createTrueSightPlugin(options: TrueSightPluginOptions = {}) {
           })
           for await (const event of subscription) {
             try {
-              const record = normalizeOnce(shared, event)
+              const record = normalizeOnce(shared, event, fallbackWorkspace)
               if (record) await writer.write(record)
             } catch {
               // A monitoring failure must not interrupt OpenCode.

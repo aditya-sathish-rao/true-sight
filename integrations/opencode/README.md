@@ -75,7 +75,7 @@ The baseline is shared in memory by all plugin instances loaded for the same out
 
 - Session IDs must match `^[A-Za-z0-9_-]+$` before being used in a path. Other events are ignored.
 - Symlink output roots and symlink session files are rejected. Files are opened with `O_NOFOLLOW`, `O_APPEND` and mode `0600`.
-- Multiple plugin instances loaded in one OpenCode process coordinate by output root: they share workspace, model and usage state, and each native event ID is normalized and written once per output root.
+- Multiple plugin instances loaded in one OpenCode process coordinate by output root: they share workspace, model and usage state, resolve a missing workspace from the instance handling the event, and keep normalized results and written event IDs within a bounded recent window.
 - Invalid records, malformed events, failed subscriptions and filesystem errors are caught. Monitoring failures never throw into OpenCode, block its event loop or change its behaviour.
 - Only allowlisted metadata is read from events. Prompts, responses, tool arguments, secrets, permission messages, error messages, command output and resource lists are never copied into a record or logged.
 
@@ -87,7 +87,7 @@ From the repository root, with Node.js 24 or newer:
 node --test integrations/opencode/test/*.test.ts
 ```
 
-The tests use synthetic SDK-shaped events, temporary directories and no third-party dependencies. They verify the shared section 3 fixture on disk, event mapping, per-session workspace and model tracking, cumulative usage deltas, sensitive dummy-field exclusion, invalid IDs, symlink rejection and failure tolerance.
+The tests use synthetic SDK-shaped events, temporary directories and no third-party dependencies. They verify the shared section 3 fixture on disk, event mapping, per-session workspace and model tracking, cumulative usage deltas, sensitive dummy-field exclusion, invalid IDs, symlink rejection, failure tolerance, multi-instance coordination and bounded deduplication.
 
 ## Verification status and assumptions
 

@@ -7,12 +7,21 @@ import { SESSION_ID_PATTERN, type OpenCodeRecord } from "./normalize.ts"
 const NOFOLLOW = typeof constants.O_NOFOLLOW === "number" ? constants.O_NOFOLLOW : 0
 const SHARED_SEEN_KEY = Symbol.for("true-sight.opencode.seen-records")
 const SHARED_QUEUE_KEY = Symbol.for("true-sight.opencode.write-queues")
+export const MAX_SEEN_RECORDS = 512
 
 function sharedSeenRecords(): Set<string> {
   const holder = globalThis as unknown as { [key: symbol]: Set<string> | undefined }
   const seen = holder[SHARED_SEEN_KEY] ?? new Set<string>()
   holder[SHARED_SEEN_KEY] = seen
   return seen
+}
+
+function rememberSeen(seen: Set<string>, key: string): void {
+  seen.add(key)
+  if (seen.size > MAX_SEEN_RECORDS) {
+    const oldest = seen.values().next().value
+    if (oldest !== undefined) seen.delete(oldest)
+  }
 }
 
 function sharedWriteQueues(): Map<string, Promise<void>> {
@@ -96,7 +105,7 @@ export function createRecordWriter(options: RecordWriterOptions = {}): RecordWri
             const seen = sharedSeenRecords()
             const key = recordKey(root, record)
             if (seen.has(key)) return false
-            seen.add(key)
+            rememberSeen(seen, key)
             let written = false
 
             try {

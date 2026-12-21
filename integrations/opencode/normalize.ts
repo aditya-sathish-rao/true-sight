@@ -43,7 +43,8 @@ export interface NormalizerOptions {
 }
 
 export interface Normalizer {
-  normalize(event: unknown): OpenCodeRecord | null
+  normalize(event: unknown, fallbackWorkspace?: string): OpenCodeRecord | null
+  hasWorkspace(sessionID: string): boolean
 }
 
 interface UsageTotals {
@@ -86,10 +87,13 @@ export function createNormalizer(options: NormalizerOptions = {}): Normalizer {
   const workspaces = new Map<string, string>()
   const models = new Map<string, string>()
   const usageTotals = new Map<string, UsageTotals>()
-  const fallbackWorkspace = nonEmptyString(options.fallbackWorkspace) ?? undefined
+  const defaultFallbackWorkspace = nonEmptyString(options.fallbackWorkspace) ?? undefined
 
   return {
-    normalize(event) {
+    hasWorkspace(sessionID) {
+      return workspaces.has(sessionID)
+    },
+    normalize(event, fallbackWorkspace) {
       if (!isObject(event)) return null
 
       const type = nonEmptyString(event.type)
@@ -107,7 +111,8 @@ export function createNormalizer(options: NormalizerOptions = {}): Normalizer {
         directoryOf(data.location) ??
         directoryOf(event.location) ??
         workspaces.get(sessionID) ??
-        fallbackWorkspace
+        nonEmptyString(fallbackWorkspace) ??
+        defaultFallbackWorkspace
       if (!workspace) return null
       workspaces.set(sessionID, workspace)
 

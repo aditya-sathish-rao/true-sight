@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
 import { createNormalizer } from "../normalize.ts"
-import { createRecordWriter, defaultRoot } from "../writer.ts"
+import { createRecordWriter, defaultRoot, MAX_SEEN_RECORDS } from "../writer.ts"
 
 async function tempDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), "true-sight-opencode-"))
@@ -230,6 +230,31 @@ test("never throws or writes for invalid IDs, unwritable destinations or non-dir
     }
   } finally {
     await rm(base, { recursive: true, force: true })
+  }
+})
+
+test("bounds dedup memory while still deduplicating recent records", async () => {
+  const root = await tempDir()
+  try {
+    const writer = createRecordWriter({ root })
+    const base = {
+      version: 1 as const,
+      sessionID: "ses_window",
+      timestamp: "2026-12-21T09:00:00.000Z",
+      type: "idle" as const,
+      workspace: "/example/project",
+    }
+    const first = { ...base, id: "first" }
+    assert.equal(await writer.write(first), true)
+    assert.equal(await writer.write(first), false)
+    for (let index = 0; index < MAX_SEEN_RECORDS; index += 1) {
+      assert.equal(await writer.write({ ...base, id: `filler_${index}` }), true)
+    }
+    assert.equal(await writer.write(first), true)
+    const lines = (await readFile(join(root, "ses_window.jsonl"), "utf8")).trimEnd().split("\n")
+    assert.equal(lines.length, MAX_SEEN_RECORDS + 2)
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })
 
