@@ -24,7 +24,7 @@ The plugin writes one JSONL file per session to:
 ~/Library/Application Support/True Sight/opencode/<session-id>.jsonl
 ```
 
-The output directory is created on first write with mode `0700`; files use mode `0600`. If the directory is missing, cannot be created or is not writable, the plugin skips the write and OpenCode continues normally.
+The output directory is created on first write with mode `0700`; files use mode `0600`. If the directory cannot be created or is not writable, the plugin skips the write and OpenCode continues normally.
 
 ## Removal
 
