@@ -1,0 +1,169 @@
+import Foundation
+import Testing
+import TrueSightCore
+
+@testable import TrueSightIngestTailer
+
+@Suite("Copilot permission candidates")
+struct CopilotPermissionTests {
+    @Test func copilotAutomaticApprovalsNeverRaiseAWait() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.copilotSessionURL()
+        let tailer = makeCopilotTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+
+        let sameBatch = try [
+            CopilotFixtures.sessionStart(),
+            CopilotFixtures.turnStart(),
+            CopilotFixtures.permissionRequested("p1"),
+            CopilotFixtures.permissionCompleted("p1"),
+        ].joined(separator: "\n")
+        try fixture.append(sameBatch + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 2)
+        #expect(statusActivities(in: recorder.recordedEvents()) == [.working])
+
+        let crossSweep = try [
+            CopilotFixtures.permissionRequested("p2", id: "evt-request-2", timestamp: CopilotFixtures.secondTimestamp),
+            CopilotFixtures.turnEnd(parentToolCallId: "nested"),
+        ].joined(separator: "\n")
+        try fixture.append(crossSweep + "\n", to: url)
+        await tailer.refresh()
+        fixture.clock.advance(by: TailerDefaults.permissionCandidateGraceSeconds + 0.5)
+
+        try fixture.append(
+            try CopilotFixtures.humanResponse("p2", id: "evt-response-2", timestamp: CopilotFixtures.thirdTimestamp)
+                + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        let afterApproval = await recorder.wait(forCount: 3, timeout: .milliseconds(150))
+        #expect(statusActivities(in: afterApproval).allSatisfy { $0 != .waitingForYou })
+        await tailer.shutdown()
+    }
+
+    @Test func copilotCandidateSurvivesActivityAndWaitingUsesNewestEvidence() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.copilotSessionURL()
+        let tailer = makeCopilotTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+
+        try fixture.append(
+            try [CopilotFixtures.sessionStart(), CopilotFixtures.turnStart()].joined(separator: "\n") + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 2)
+
+        try fixture.append(try CopilotFixtures.permissionRequested("p1") + "\n", to: url)
+        await tailer.refresh()
+
+        try fixture.append(
+            try CopilotFixtures.toolStart(timestamp: CopilotFixtures.thirdTimestamp) + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 3)
+
+        try fixture.append(try CopilotFixtures.usageRecord() + "\n", to: url)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 4)
+
+        fixture.clock.advance(by: TailerDefaults.permissionCandidateGraceSeconds + 0.5)
+        await tailer.refresh()
+        let events = await recorder.wait(forCount: 5)
+        #expect(statusActivities(in: events).last == .waitingForYou)
+        let expectedDate = try #require(TranscriptTimestamp.parse(CopilotFixtures.fourthTimestamp))
+        guard case .status(_, .waitingForYou, let occurredAt) = events.last else {
+            Issue.record("expected a confirmed waiting status")
+            await tailer.shutdown()
+            return
+        }
+        #expect(occurredAt == expectedDate)
+        await tailer.shutdown()
+    }
+
+    @Test func copilotSecondCandidateSurvivesFirstResolutionAndConfirms() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.copilotSessionURL()
+        let tailer = makeCopilotTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+
+        try fixture.append(
+            try [CopilotFixtures.sessionStart(), CopilotFixtures.turnStart()].joined(separator: "\n") + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 2)
+
+        try fixture.append(try CopilotFixtures.permissionRequested("p1") + "\n", to: url)
+        await tailer.refresh()
+        fixture.clock.advance(by: TailerDefaults.permissionCandidateGraceSeconds + 0.5)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 3)
+        #expect(statusActivities(in: recorder.recordedEvents()).last == .waitingForYou)
+
+        try fixture.append(
+            try CopilotFixtures.permissionRequested(
+                "p2", id: "evt-request-2", timestamp: "2026-12-21T09:00:02.000Z"
+            ) + "\n",
+            to: url
+        )
+        await tailer.refresh()
+
+        try fixture.append(
+            try CopilotFixtures.permissionCompleted("p1", timestamp: CopilotFixtures.thirdTimestamp) + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 4)
+        #expect(statusActivities(in: recorder.recordedEvents()).last == .working)
+
+        fixture.clock.advance(by: TailerDefaults.permissionCandidateGraceSeconds + 0.5)
+        await tailer.refresh()
+        let events = await recorder.wait(forCount: 5)
+        #expect(statusActivities(in: events).last == .waitingForYou)
+        let expectedDate = try #require(TranscriptTimestamp.parse(CopilotFixtures.thirdTimestamp))
+        guard case .status(_, .waitingForYou, let occurredAt) = events.last else {
+            Issue.record("expected the second candidate to confirm")
+            await tailer.shutdown()
+            return
+        }
+        #expect(occurredAt == expectedDate)
+        await tailer.shutdown()
+    }
+
+    @Test func restoredCopilotWaitKeepsItsModel() async throws {
+        let fixture = try TailerFixture(clock: TestClock(start: OpenCodeFixtures.referenceDate))
+        defer { fixture.remove() }
+        let url = fixture.copilotSessionURL()
+        let tailer = makeCopilotTailer(fixture)
+        let recorder = EventRecorder(tailer.events())
+
+        try fixture.append(
+            try [
+                CopilotFixtures.sessionStart(),
+                CopilotFixtures.turnStart(),
+                CopilotFixtures.permissionRequested("p1"),
+            ].joined(separator: "\n") + "\n",
+            to: url
+        )
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 2)
+        fixture.clock.advance(by: TailerDefaults.permissionCandidateGraceSeconds + 0.5)
+        await tailer.refresh()
+        _ = await recorder.wait(forCount: 3)
+        let checkpoints = await tailer.checkpoints()
+        #expect(checkpoints.first?.pendingPermissionDates?["p1"] != nil)
+        await tailer.shutdown()
+
+        let resumed = makeCopilotTailer(fixture, checkpoints: checkpoints)
+        let resumedRecorder = EventRecorder(resumed.events())
+        await resumed.refresh()
+        let events = await resumedRecorder.wait(forCount: 2)
+        #expect(appeared(in: events).first?.modelName == CopilotFixtures.model)
+        #expect(statusActivities(in: events) == [.waitingForYou])
+        await resumed.shutdown()
+    }
+}

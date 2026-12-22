@@ -92,14 +92,7 @@ extension TrueSightStateStore {
             currentWindow: agent.maxContextWindow,
             newModel: turn.modelName
         )
-        agent.recordActivity(
-            at: turn.occurredAt,
-            modelName: turn.modelName,
-            provider: turn.provider,
-            contextTokens: turn.currentContextTokens,
-            maxContextWindow: turnWindow
-        )
-        applyTurnPhase(turn, to: &agent)
+        recordTurnActivity(turn, agent: &agent, maxContextWindow: turnWindow)
         let providerChanged = turn.provider != nil && agent.provider != previousProvider
         let modelChanged = agent.modelName != previousModelName
         if providerChanged || modelChanged {
@@ -124,9 +117,36 @@ extension TrueSightStateStore {
         replace(agent, at: location.projectPath)
     }
 
+    private func recordTurnActivity(
+        _ turn: TurnAppended,
+        agent: inout AgentRecord,
+        maxContextWindow: Int?
+    ) {
+        // Usage metadata never answers a permission request. Only explicit status evidence can
+        // resolve a harness permission wait.
+        let permissionWait = agent.phase == .waitingForYou && Self.preservesPermissionWait(agent)
+        agent.recordActivity(
+            at: turn.occurredAt,
+            modelName: turn.modelName,
+            provider: turn.provider,
+            contextTokens: turn.currentContextTokens,
+            maxContextWindow: maxContextWindow,
+            preservingPhase: permissionWait
+        )
+        guard !permissionWait else { return }
+        applyTurnPhase(turn, to: &agent)
+    }
+
     private func applyTurnPhase(_ turn: TurnAppended, to agent: inout AgentRecord) {
         guard turn.awaitsUser else { return }
         agent.transition(to: .idle(since: turn.occurredAt), at: turn.occurredAt)
+    }
+
+    private static func preservesPermissionWait(_ agent: AgentRecord) -> Bool {
+        switch agent.harness?.kind {
+        case .opencode, .copilotCLI: true
+        default: false
+        }
     }
 
     func merge(sessionEnded sessionID: String, at occurredAt: Date) {
@@ -258,7 +278,7 @@ extension TrueSightStateStore {
         guard let location = agentLocation(forID: agentID) else { return }
         var agent = location.agent
         guard let phase = Self.terminalPhase(for: status) ?? Self.activePhase(for: status) else { return }
-        agent.transition(to: phase, at: occurredAt)
+        agent.transition(to: phase, at: occurredAt, resolvingWait: true)
         replace(agent, at: location.projectPath)
     }
 

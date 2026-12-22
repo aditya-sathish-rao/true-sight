@@ -108,8 +108,17 @@ struct AgentRecord: Equatable {
         }
     }
 
-    mutating func transition(to next: AgentPhase, at date: Date) {
-        guard date > phaseChangedAt || (date == phaseChangedAt && next.precedence > phase.precedence)
+    mutating func transition(to next: AgentPhase, at date: Date, resolvingWait: Bool = false) {
+        let resolvesWait: Bool = {
+            guard resolvingWait, phase == .waitingForYou else { return false }
+            switch next {
+            case .working, .idle: return true
+            default: return false
+            }
+        }()
+        guard
+            date > phaseChangedAt
+                || (date == phaseChangedAt && (next.precedence > phase.precedence || resolvesWait))
         else { return }
         phase = next
         phaseChangedAt = date
@@ -125,7 +134,8 @@ struct AgentRecord: Equatable {
         modelName: String?,
         provider: String?,
         contextTokens: Int?,
-        maxContextWindow: Int?
+        maxContextWindow: Int?,
+        preservingPhase: Bool = false
     ) {
         if occurredAt >= lastTokenAt {
             let modelChanged = modelName.map { $0 != self.modelName } ?? false
@@ -137,7 +147,9 @@ struct AgentRecord: Equatable {
             if let provider { self.provider = provider }
             lastTokenAt = occurredAt
         }
-        transition(to: .working, at: occurredAt)
+        if !preservingPhase {
+            transition(to: .working, at: occurredAt)
+        }
     }
 
     func node(now: Date, stallThreshold: TimeInterval) -> AgentNode {

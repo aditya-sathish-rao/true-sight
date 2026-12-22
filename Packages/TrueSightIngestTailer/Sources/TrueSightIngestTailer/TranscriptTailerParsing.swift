@@ -1,40 +1,72 @@
 import Foundation
 import TrueSightCore
 
+private struct DrainOutputs {
+    var turns: [TurnAppended] = []
+    var signals = TranscriptSignals()
+}
+
 extension TranscriptTailer {
     /// Parses complete lines and keeps the unterminated remainder for the next write.
     func drain(_ state: inout FileState, now: Date) {
-        var turns: [TurnAppended] = []
-        var signals = TranscriptSignals()
+        var entries: [SourceEntry] = []
         while let newline = state.pending.firstIndex(of: 0x0A) {
             let length = state.pending.distance(from: state.pending.startIndex, to: newline)
             let line = Data(state.pending.prefix(length))
             state.pending.removeFirst(length + 1)
-            process(line, state: &state, now: now, turns: &turns, signals: &signals)
+            guard !line.isEmpty else { continue }
+            entries.append(state.reader.ingest(line: line, at: now))
         }
-        let endingReplay = state.replaying && !turns.isEmpty
-        for (index, turn) in turns.enumerated() {
-            let endsReplay = endingReplay && index == turns.count - 1
+        let batchNewestEvidence = entries.compactMap { entry in
+            outcomeSupersedingDate(in: entry, now: now)
+        }.max()
+        var outputs = DrainOutputs()
+        for entry in entries {
+            process(
+                entry,
+                state: &state,
+                now: now,
+                batchNewestEvidence: batchNewestEvidence,
+                outputs: &outputs
+            )
+        }
+        let endingReplay = state.replaying && !outputs.turns.isEmpty
+        for (index, turn) in outputs.turns.enumerated() {
+            let endsReplay = endingReplay && index == outputs.turns.count - 1
             sink.publish(.turnAppended(endsReplay ? turn.endingReplay() : turn))
         }
-        publish(signals, state: &state)
+        publish(outputs.signals, state: &state)
         if endingReplay {
             state.replaying = false
         }
     }
 
+    private func outcomeSupersedingDate(in entry: SourceEntry, now: Date) -> Date? {
+        var dates: [Date] = []
+        if let turn = entry.turn {
+            dates.append(turn.occurredAt ?? now)
+        }
+        if let activity = entry.activity {
+            switch activity.marker {
+            case .permissionReplied, .result:
+                break
+            default:
+                dates.append(activity.date ?? now)
+            }
+        }
+        return dates.max()
+    }
+
     private func process(
-        _ line: Data,
+        _ entry: SourceEntry,
         state: inout FileState,
         now: Date,
-        turns: inout [TurnAppended],
-        signals: inout TranscriptSignals
+        batchNewestEvidence: Date?,
+        outputs: inout DrainOutputs
     ) {
-        guard !line.isEmpty else { return }
-        let entry = state.reader.ingest(line: line, at: now)
         applyMetadata(from: entry, to: &state)
         if let eventID = entry.turn?.eventID, !state.seenEventIDs.insert(eventID).inserted { return }
-        signals.observe(entry, state: &state, now: now)
+        outputs.signals.observe(entry, state: &state, now: now, batchNewestEvidence: batchNewestEvidence)
         guard let turn = entry.turn else { return }
         let occurredAt = turn.occurredAt ?? now
         state.lastModelName = turn.model
@@ -54,7 +86,7 @@ extension TranscriptTailer {
                 isReplay: state.replaying
             )
         }
-        turns.append(
+        outputs.turns.append(
             makeTurn(
                 turn,
                 provider: entry.provider ?? (state.provider.isEmpty ? nil : state.provider),
@@ -68,6 +100,7 @@ extension TranscriptTailer {
         if let projectPath = entry.projectPath { state.projectPath = projectPath }
         if let provider = entry.provider { state.provider = provider }
         if let version = entry.harnessVersion, state.harnessVersion == nil { state.harnessVersion = version }
+        if let modelName = entry.modelName { state.lastModelName = modelName }
         if let contextWindow = entry.modelContextWindow { state.modelContextWindow = contextWindow }
         if let nativeSession = entry.nativeSession, !nativeSession.value.isEmpty {
             state.nativeSession = nativeSession

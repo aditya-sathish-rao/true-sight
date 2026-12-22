@@ -72,7 +72,7 @@ struct AntigravityAdapter: TranscriptSourceAdapter {
         return found.sorted { $0.path < $1.path }
     }
 
-    func makeReader() -> any TranscriptFileReader {
+    func makeReader(sessionID: String) -> any TranscriptFileReader {
         AntigravityReader(pricing: pricing)
     }
 }

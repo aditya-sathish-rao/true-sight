@@ -33,7 +33,7 @@ struct CodexAdapter: TranscriptSourceAdapter {
         SourceScanner(root: root, now: self.now, identity: SourceLayout.codex).discover()
     }
 
-    func makeReader() -> any TranscriptFileReader {
+    func makeReader(sessionID: String) -> any TranscriptFileReader {
         CodexReader(pricing: pricing)
     }
 }
@@ -55,8 +55,8 @@ struct CodexReader: TranscriptFileReader {
         self.pricing = pricing
     }
 
-    mutating func prepareForResume(from url: URL, offset: UInt64) {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return }
+    mutating func prepareForResume(from url: URL, offset: UInt64) -> SourceEntry {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return SourceEntry() }
         defer { try? handle.close() }
         let resume = Self.resumeState(before: offset, in: handle)
         previousTotalUsage = resume.previousTotalUsage
@@ -66,6 +66,7 @@ struct CodexReader: TranscriptFileReader {
         if let lastContextTokens = resume.lastContextTokens {
             self.lastContextTokens = lastContextTokens
         }
+        return SourceEntry()
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {

@@ -6,7 +6,7 @@
 
 <p align="center">
   See which coding agents need you, right from your Mac’s menu bar.<br>
-  Follow Claude Code, Codex, Antigravity and pi across projects.
+  Follow Claude Code, Codex, Antigravity, pi, OpenCode and Copilot CLI across projects.
 </p>
 
 <p align="center">
@@ -128,13 +128,14 @@ True Sight combines local session updates, optional proxy usage and provider bal
 
 ### Agents and harnesses
 
-- **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity and pi, including sub-agent trees.
+- **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity and pi, including sub-agent trees, plus OpenCode and Copilot CLI.
 - **Structured question detection**: True Sight reads calls such as `AskUserQuestion`, `request_user_input`, `ask_question` and `ask_user_question`. A matching reply or newer activity clears the wait. A verified Herdr pane can also report a blocked prompt. A missing pane retires a wait raised by Herdr. A failed poll leaves the state unchanged.
-- **Confirmed outcomes**: Codex `task_complete` and Claude Code `result` with subtype `success` confirm completion. Explicit outcomes are preserved even when token usage is missing. Replayed events cannot overwrite confirmed outcomes. Resuming work starts a fresh stall window without adding tokens.
+- **Permission prompts**: OpenCode and Copilot CLI transcripts report confirmed permission requests that show Waiting for you until a reply or newer evidence resolves them. Copilot CLI automatic approvals do not raise a wait, and usage updates never clear a pending wait.
+- **Confirmed outcomes**: Codex `task_complete` and Claude Code `result` with subtype `success` confirm completion; OpenCode `failed` and `cancelled` records report failure and cancellation. Explicit outcomes are preserved even when token usage is missing. Replayed events cannot overwrite confirmed outcomes. Resuming work starts a fresh stall window without adding tokens.
 - **Direct session navigation**: every row offers the most precise verified destination: a Codex Desktop thread by `codex://threads/<thread-id>`, a unique Herdr pane matched by its native `agent_session` reference, a verified parent session, a known running host app, then the project folder. A folder, pane title or provider alone never identifies a session.
 - **Provider-independent rules**: these rules work independently of the underlying AI provider, including DeepSeek and OpenRouter.
 
-Ordinary pi stops, Antigravity planner responses without tool calls and Claude Code turn endings settle to Idle. A proxy-only request supplies usage, so True Sight cannot infer a permission prompt or successful assignment from it. A question written only as prose is invisible to True Sight. pi and Antigravity still lack a reliable assignment-success signal in their existing transcripts, so ordinary turn endings remain Idle.
+Ordinary pi stops, Antigravity planner responses without tool calls, Claude Code turn endings, OpenCode `idle` records and Copilot CLI turn ends settle to Idle. A proxy-only request supplies usage only, so True Sight cannot infer a permission prompt or successful assignment from it. A question written only as prose is invisible to True Sight. pi and Antigravity still lack a reliable assignment-success signal in their existing transcripts, so ordinary turn endings remain Idle.
 
 ### Agent states
 
@@ -169,6 +170,8 @@ Claude Code  -> ~/.claude/projects/**/*.jsonl                        -> Pipeline
 Codex        -> ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl         -> Pipeline A (transcript tailer)
 Antigravity  -> ~/.gemini/antigravity/brain/*/.system_generated/logs -> Pipeline A (transcript tailer)
 pi           -> ~/.pi/agent/sessions/**/*.jsonl                      -> Pipeline A (transcript tailer)
+OpenCode     -> ~/Library/Application Support/True Sight/opencode/*.jsonl -> Pipeline A (transcript tailer)
+Copilot CLI  -> ~/.copilot/session-state/*/events.jsonl              -> Pipeline A (transcript tailer)
 Workers      -> 127.0.0.1:8899 (local proxy)                         -> Pipeline B (pass-through proxy) -> DeepSeek / OpenRouter
 Balance APIs <- poll every 60s (configured API keys only)            -> Pipeline C (wallet poller)
 

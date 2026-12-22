@@ -275,6 +275,10 @@ struct BillingExpansionTests {
     @Test func antigravityHarnessAndNewProviderAccountsResolveCleanly() {
         #expect(HarnessIdentity.Kind.antigravity.rawValue == "antigravity")
         #expect(HarnessIdentity.Kind.antigravity.name == "Antigravity")
+        #expect(HarnessIdentity.Kind.opencode.rawValue == "opencode")
+        #expect(HarnessIdentity.Kind.opencode.name == "OpenCode")
+        #expect(HarnessIdentity.Kind.copilotCLI.rawValue == "copilot-cli")
+        #expect(HarnessIdentity.Kind.copilotCLI.name == "Copilot CLI")
 
         let codex = BillingResolver.attribution(
             harness: .codex,

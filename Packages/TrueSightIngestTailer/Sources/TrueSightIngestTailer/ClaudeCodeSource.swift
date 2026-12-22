@@ -33,7 +33,7 @@ struct ClaudeCodeAdapter: TranscriptSourceAdapter {
         SourceScanner(root: root, now: self.now, identity: SourceLayout.claudeCode).discover()
     }
 
-    func makeReader() -> any TranscriptFileReader {
+    func makeReader(sessionID: String) -> any TranscriptFileReader {
         ClaudeCodeReader(pricing: pricing)
     }
 }
@@ -48,7 +48,7 @@ struct ClaudeCodeReader: TranscriptFileReader {
         self.pricing = pricing
     }
 
-    mutating func prepareForResume(from url: URL, offset: UInt64) {
+    mutating func prepareForResume(from url: URL, offset: UInt64) -> SourceEntry {
         var resumedCost: Double?
         scanLinesBackward(from: url, before: offset) { line in
             guard let record = try? JSONDecoder().decode(TranscriptRecord.self, from: line) else {
@@ -61,6 +61,7 @@ struct ClaudeCodeReader: TranscriptFileReader {
         if let resumedCost {
             harnessCumulativeUSD = resumedCost
         }
+        return SourceEntry()
     }
 
     mutating func ingest(line: Data, at date: Date) -> SourceEntry {

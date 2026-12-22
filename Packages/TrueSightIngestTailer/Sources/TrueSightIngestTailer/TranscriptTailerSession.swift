@@ -31,7 +31,37 @@ extension TranscriptTailer {
             let pendingBytes = UInt64(state.pending.count)
             // Resume at the start of an unterminated line so the line is read whole again.
             let offset = state.offset >= pendingBytes ? state.offset - pendingBytes : 0
-            return TailerCheckpoint(path: path, offset: offset)
+            let pending = Dictionary(
+                state.pendingPermissions.map { ($0.key, $0.value.date) },
+                uniquingKeysWith: { _, latest in latest }
+            )
+            let candidates = Dictionary(
+                state.candidatePermissions.map { ($0.key, $0.value.requestedAt) },
+                uniquingKeysWith: { _, latest in latest }
+            )
+            let question = state.question.flatMap { activity -> TailerCheckpoint.PendingQuestion? in
+                guard let date = activity.date else { return nil }
+                switch activity.marker {
+                case .question(let requestID):
+                    return TailerCheckpoint.PendingQuestion(
+                        date: date, requestID: requestID, concurrent: false, model: activity.model
+                    )
+                case .concurrentQuestion:
+                    return TailerCheckpoint.PendingQuestion(
+                        date: date, requestID: nil, concurrent: true, model: activity.model
+                    )
+                default:
+                    return nil
+                }
+            }
+            return TailerCheckpoint(
+                path: path,
+                offset: offset,
+                pendingPermissionDates: pending,
+                candidatePermissionDates: candidates,
+                pendingQuestion: question,
+                lastActivityDate: state.lastActivityDate
+            )
         }
     }
 

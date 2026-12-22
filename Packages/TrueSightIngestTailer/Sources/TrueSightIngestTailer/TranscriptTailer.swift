@@ -21,6 +21,7 @@ public actor TranscriptTailer: SessionTailing {
     let sink = TailerEventSink()
     let infoByKind: [TranscriptSourceKind: TranscriptSourceInfo]
     private var initialOffsets: [String: UInt64]
+    let initialCheckpoints: [String: TailerCheckpoint]
     var files: [String: FileState] = [:]
     private var watchers: [String: TranscriptFileWatcher] = [:]
     /// Record id to the session that wrote it, so a sidechain turn can name its parent session.
@@ -69,6 +70,10 @@ public actor TranscriptTailer: SessionTailing {
             checkpoints.map { ($0.path, $0.offset) },
             uniquingKeysWith: { _, latest in latest }
         )
+        self.initialCheckpoints = Dictionary(
+            checkpoints.map { ($0.path, $0) },
+            uniquingKeysWith: { _, latest in latest }
+        )
     }
 
     private static func adapter(
@@ -85,6 +90,10 @@ public actor TranscriptTailer: SessionTailing {
             AntigravityAdapter(root: source.root, pricing: pricing, now: clock)
         case .codex:
             CodexAdapter(root: source.root, pricing: pricing, now: clock)
+        case .opencode:
+            OpenCodeAdapter(root: source.root, now: clock)
+        case .copilotCLI:
+            CopilotCLIAdapter(root: source.root, now: clock)
         }
     }
 
@@ -140,9 +149,19 @@ public actor TranscriptTailer: SessionTailing {
             cancelWatcher(for: path)
         }
 
+        publishRestoredWaits()
+        confirmCandidatePermissions(now: now)
         resolvePendingParents()
         endIdleSessions(now: now)
         updateWatchers(discovered, now: now)
+    }
+
+    private struct SessionSeed {
+        var projectPath: String?
+        var provider: String
+        var harnessVersion: String?
+        var model: String?
+        var nativeSession: NativeSessionReference?
     }
 
     private func makeState(
@@ -150,42 +169,26 @@ public actor TranscriptTailer: SessionTailing {
         from adapter: any TranscriptSourceAdapter,
         now: Date
     ) -> FileState {
-        var reader = adapter.makeReader()
+        var reader = adapter.makeReader(sessionID: file.sessionID)
         let offset = initialOffset(for: file, now: now)
-        var projectPath: String?
-        var provider = adapter.info.provider
-        var harnessVersion: String?
-        var nativeSession = Self.defaultNativeSession(
-            kind: adapter.info.kind,
-            sessionID: file.sessionID
+        let seed = sessionSeed(
+            for: file,
+            reader: &reader,
+            offset: offset,
+            now: now,
+            adapter: adapter
         )
-        // Sessions resumed from EOF or a checkpoint skip line 1, where pi and Codex record `cwd`.
-        // Seed metadata from the first line without emitting any turn.
-        if offset > 0 {
-            reader.prepareForResume(from: file.url, offset: offset)
-            if let headerLine = Self.firstLine(of: file.url) {
-                let entry = reader.ingest(line: headerLine, at: now)
-                projectPath = entry.projectPath
-                if let entryProvider = entry.provider {
-                    provider = entryProvider
-                }
-                harnessVersion = entry.harnessVersion
-                if let recorded = entry.nativeSession, !recorded.value.isEmpty {
-                    nativeSession = recorded
-                }
-            }
-        }
-        return FileState(
+        var state = FileState(
             sourceKind: adapter.info.kind,
-            provider: provider,
+            provider: seed.provider,
             transport: adapter.info.capabilities.transport.harnessTransport,
             sessionID: file.sessionID,
             parentSessionID: file.parentSessionID,
-            projectPath: projectPath,
-            harnessVersion: harnessVersion,
-            nativeSession: nativeSession,
+            projectPath: seed.projectPath,
+            harnessVersion: seed.harnessVersion,
+            nativeSession: seed.nativeSession,
             modelContextWindow: nil,
-            lastModelName: nil,
+            lastModelName: seed.model,
             reader: reader,
             offset: offset,
             pending: Data(),
@@ -199,6 +202,49 @@ public actor TranscriptTailer: SessionTailing {
             appearanceDirty: false,
             replaying: offset == 0
         )
+        if initialCheckpoints[file.path] != nil {
+            restoreActivityState(for: file, offset: offset, from: adapter, into: &state, now: now)
+        }
+        return state
+    }
+
+    private func sessionSeed(
+        for file: SourceFile,
+        reader: inout any TranscriptFileReader,
+        offset: UInt64,
+        now: Date,
+        adapter: any TranscriptSourceAdapter
+    ) -> SessionSeed {
+        var seed = SessionSeed(
+            projectPath: nil,
+            provider: adapter.info.provider,
+            harnessVersion: nil,
+            model: nil,
+            nativeSession: Self.defaultNativeSession(kind: adapter.info.kind, sessionID: file.sessionID)
+        )
+        // Sessions resumed from EOF or a checkpoint skip line 1, where pi and Codex record `cwd`.
+        // Seed metadata from the first line without emitting any turn.
+        guard offset > 0 else { return seed }
+        let resumed = reader.prepareForResume(from: file.url, offset: offset)
+        seed.projectPath = resumed.projectPath
+        if let resumedProvider = resumed.provider { seed.provider = resumedProvider }
+        seed.harnessVersion = resumed.harnessVersion
+        seed.model = resumed.modelName ?? resumed.activity?.model ?? resumed.turn?.model
+        if let recorded = resumed.nativeSession, !recorded.value.isEmpty {
+            seed.nativeSession = recorded
+        }
+        guard let headerLine = Self.firstLine(of: file.url) else { return seed }
+        let entry = reader.ingest(line: headerLine, at: now)
+        if seed.projectPath == nil { seed.projectPath = entry.projectPath }
+        if let entryProvider = entry.provider { seed.provider = entryProvider }
+        if seed.harnessVersion == nil { seed.harnessVersion = entry.harnessVersion }
+        if seed.model == nil {
+            seed.model = entry.activity?.model ?? entry.modelName ?? entry.turn?.model
+        }
+        if let recorded = entry.nativeSession, !recorded.value.isEmpty {
+            seed.nativeSession = recorded
+        }
+        return seed
     }
 
     /// A source's own file identity is the native reference until a record names a better one.
@@ -213,6 +259,7 @@ public actor TranscriptTailer: SessionTailing {
         case .piAgent: host = .piAgent
         case .codex: host = .codexCLI
         case .antigravity: host = .antigravity
+        case .opencode, .copilotCLI: host = .generic
         }
         return NativeSessionReference(host: host, kind: .id, value: sessionID)
     }
@@ -251,6 +298,9 @@ extension TranscriptTailer {
                 var state = files[path],
                 state.appeared,
                 !state.ended,
+                state.pendingPermissions.isEmpty,
+                state.candidatePermissions.isEmpty,
+                state.question == nil,
                 now.timeIntervalSince(state.lastActivity) >= TailerDefaults.sessionEndedIdleSeconds
             else { continue }
             state.ended = true
@@ -318,9 +368,12 @@ extension TranscriptTailer {
 
     private func rewind(_ state: inout FileState, with adapter: any TranscriptSourceAdapter) {
         state.question = nil
+        state.pendingPermissions = [:]
+        state.candidatePermissions = [:]
+        state.lastActivityDate = nil
         state.offset = 0
         state.pending = Data()
-        state.reader = adapter.makeReader()
+        state.reader = adapter.makeReader(sessionID: state.sessionID)
         state.countsFromStart = true
         if state.appeared {
             state.appearanceDirty = true

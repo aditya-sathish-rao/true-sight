@@ -99,6 +99,8 @@ struct SourceEntry {
     let parentUUID: String?
     /// The harness version the record names, when it names one.
     let harnessVersion: String?
+    /// The model the record names for the session, when it names one without a turn.
+    let modelName: String?
     /// The model's context window reported by the record, when it names one.
     let modelContextWindow: Int?
     /// The host-native session reference the record names, when it names one.
@@ -113,6 +115,7 @@ struct SourceEntry {
         messageUUID: String? = nil,
         parentUUID: String? = nil,
         harnessVersion: String? = nil,
+        modelName: String? = nil,
         modelContextWindow: Int? = nil,
         nativeSession: NativeSessionReference? = nil,
         outcome: SourceOutcome? = nil
@@ -123,6 +126,7 @@ struct SourceEntry {
         self.messageUUID = messageUUID
         self.parentUUID = parentUUID
         self.harnessVersion = harnessVersion
+        self.modelName = modelName
         self.modelContextWindow = modelContextWindow
         self.nativeSession = nativeSession
         self.outcome = outcome
@@ -135,11 +139,13 @@ struct SourceEntry {
 /// tailer never has to re-read earlier bytes. A source with no such state leaves the method alone.
 protocol TranscriptFileReader {
     mutating func ingest(line: Data, at date: Date) -> SourceEntry
-    mutating func prepareForResume(from url: URL, offset: UInt64)
+    mutating func prepareForResume(from url: URL, offset: UInt64) -> SourceEntry
 }
 
 extension TranscriptFileReader {
-    mutating func prepareForResume(from url: URL, offset: UInt64) {}
+    mutating func prepareForResume(from url: URL, offset: UInt64) -> SourceEntry {
+        SourceEntry()
+    }
 }
 
 /// Visits complete lines from the end of the bytes before `offset` back toward the start, stopping
@@ -194,7 +200,7 @@ func scanLinesBackward(in handle: FileHandle, before offset: UInt64, visit: (Dat
 protocol TranscriptSourceAdapter: Sendable {
     var info: TranscriptSourceInfo { get }
     func discover(now: Date) -> [SourceFile]
-    func makeReader() -> any TranscriptFileReader
+    func makeReader(sessionID: String) -> any TranscriptFileReader
 }
 
 /// How a source turns a relative file path into a session identity.

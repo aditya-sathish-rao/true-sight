@@ -28,6 +28,7 @@ public struct HarnessIcon: View {
         case .antigravity: TrueSightColors.violet(for: colorScheme)
         case .piAgent: TrueSightColors.cobalt(for: colorScheme)
         case .opencode: TrueSightColors.magenta(for: colorScheme)
+        case .copilotCLI: TrueSightColors.cobalt(for: colorScheme)
         case .generic: TrueSightInk.secondary(for: colorScheme)
         }
     }
@@ -49,6 +50,9 @@ public struct HarnessIcon: View {
                 .stroke(style: StrokeStyle(lineWidth: max(1.2, size * 0.14), lineCap: .round, lineJoin: .round))
         case .opencode:
             Image(systemName: "chevron.left.forwardslash.chevron.right")
+                .font(.system(size: size * 0.85, weight: .semibold))
+        case .copilotCLI:
+            Image(systemName: "terminal")
                 .font(.system(size: size * 0.85, weight: .semibold))
         case .generic:
             Image(systemName: "arrow.triangle.branch")
