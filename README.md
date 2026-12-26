@@ -5,16 +5,16 @@
 <h1 align="center">True Sight</h1>
 
 <p align="center">
-  See which coding agents need you, right from your Mac’s menu bar.<br>
-  Follow Claude Code, Codex, Antigravity, pi, OpenCode and GitHub Copilot CLI across projects.
+  A free, open-source macOS menu bar app for keeping track of coding agents.<br>
+  See who needs an answer, what’s still running and how much you’ve spent today.
 </p>
 
 <p align="center">
+  <a href="https://github.com/aditya-sathish-rao/true-sight/releases/latest">Download for Mac</a> ·
   <a href="#install">Install</a> ·
-  <a href="#what-true-sight-shows">Features</a> ·
+  <a href="#supported-tools">Supported tools</a> ·
   <a href="#private-by-default">Privacy</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#development">Development</a> ·
+  <a href="#development">Build from source</a> ·
   <a href="#contributing">Contribute</a>
 </p>
 
@@ -31,19 +31,21 @@
   <a href="screenshots/usage.png"><img src="screenshots/usage.png" width="43%" alt="Token throughput over 30 minutes, cache hits by workspace and context usage by agent"></a>
 </p>
 
-> Status: in progress. The app, the widget and the six Swift packages are implemented and working. What remains is polish, end-to-end hardening and packaging. See [`tasks/`](tasks/).
+> **Status** · [v0.1.0](https://github.com/aditya-sathish-rao/true-sight/releases/tag/v0.1.0) is an early release for macOS 14 and later. OpenCode, GitHub Copilot CLI and Claude Code permission alerts require a [source build](#development). Desktop widget setup is still in progress.
 
-## What True Sight shows
+## When a session needs you
 
-When a coding agent asks a question, the menu bar bolt changes to a warning triangle. Click it to see which workspace needs you. Agents waiting for your answer appear above the ones still working.
+Start a coding session and look for the bolt in your menu bar. When an agent asks a question, the bolt changes to a triangle. Click it to see the waiting session at the top of the list. Select the row to return to the session or open its project folder.
 
-- **Agents.** Follow each project’s orchestrator and workers. See when an agent needs an answer, goes quiet or finishes.
-- **Usage.** Track token counts and cache hits. The Fuse shows how much context each agent has used, with markers at 70% and 90%.
-- **Spend.** Check today’s estimated cost by agent or workspace. Connect a DeepSeek or OpenRouter account to see its prepaid balance.
-- **Desktop widget.** Choose Small for a quick status check, Medium for the most urgent agents or Large for the agent tree.
-- **Notifications.** Get an alert when an agent needs an answer or a prepaid balance runs out.
+True Sight is read-only. You answer questions and approve commands in the tool you started them in.
 
-Select an agent to jump to its session or project folder. Drag the popover away from the menu bar to keep it open as a floating panel. True Sight is read-only. Answer questions in the original session.
+| In the menu bar | What you can check |
+| --- | --- |
+| Agents | Which workers belong to each project, who’s waiting and which sessions may have stalled |
+| Usage | Token counts, cache hits and how close each agent is to its context limit |
+| Spend | Today’s estimated cost by agent or project, plus optional DeepSeek and OpenRouter balances |
+
+Drag the popover away from the menu bar to keep it open while you work. You can also turn on notifications for questions and depleted balances.
 
 <details>
 <summary>See a single agent and a filtered workspace</summary>
@@ -58,55 +60,44 @@ Select an agent to jump to its session or project folder. Drag the popover away 
 
 ## Install
 
-True Sight requires **macOS 14 Sonoma or later**. True Sight is currently **ad-hoc signed and not notarized**, so macOS may block it on first launch. Every install path below explains how to approve it.
+[Download the DMG](https://github.com/aditya-sathish-rao/true-sight/releases/latest), drag **True Sight** to **Applications** and open it. Look for the bolt in the menu bar. There’s no Dock icon.
 
-### Install with the script
+The current release is ad-hoc signed and hasn’t been notarized. If macOS blocks it, verify that you downloaded it from this repository before choosing **System Settings > Privacy & Security > Open Anyway**.
 
-This downloads the release with curl, checks its SHA-256, and installs it to Applications:
+<details>
+<summary>Install with Homebrew</summary>
+
+```sh
+brew tap aditya-sathish-rao/true-sight https://github.com/aditya-sathish-rao/true-sight.git
+brew install --cask aditya-sathish-rao/true-sight/true-sight
+```
+
+If Homebrew asks you to trust the cask, [review it](Casks/true-sight.rb) before running `brew trust --cask aditya-sathish-rao/true-sight/true-sight` and retrying the install.
+
+</details>
+
+<details>
+<summary>Install with curl</summary>
+
+The [install script](scripts/install.sh) downloads the DMG, verifies its SHA-256 checksum and copies the app to Applications.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/aditya-sathish-rao/true-sight/main/scripts/install.sh | bash
 ```
 
-If you prefer not to pipe a script into bash, use the DMG or Homebrew below.
+</details>
 
-### Install from the DMG
+## Supported tools
 
-Download the latest DMG from [Releases](https://github.com/aditya-sathish-rao/true-sight/releases), open it, drag **True Sight** to **Applications**, then launch it. Click the bolt in the menu bar to see your agents.
+| Tool | Setup |
+| --- | --- |
+| Claude Code | Automatic. [Permission alerts](#optional-claude-code-permission-alerts) need the source build and a notification hook. |
+| Codex, Antigravity and pi | Start a session on this Mac. True Sight finds it automatically. |
+| GitHub Copilot CLI | Source build. Reads local session events and shows token counts. Copilot credits have no dollar estimate. |
+| OpenCode | Source build. Install the [local plugin](#opencode-plugin) and restart OpenCode. |
 
-On first launch macOS may say the developer cannot be verified. Open **System Settings > Privacy & Security** and choose **Open Anyway**, or remove the quarantine flag:
-
-```sh
-xattr -dr com.apple.quarantine "/Applications/True Sight.app"
-```
-
-### Install with Homebrew
-
-True Sight uses a personal tap because official Homebrew Cask does not accept unsigned casks. Add the tap once:
-
-```sh
-brew tap aditya-sathish-rao/true-sight https://github.com/aditya-sathish-rao/true-sight.git
-```
-
-Recent Homebrew versions may require you to trust a third-party tap explicitly before installing:
-
-```sh
-brew trust --cask aditya-sathish-rao/true-sight/true-sight
-```
-
-Install True Sight:
-
-```sh
-brew install --cask true-sight
-```
-
-Homebrew quarantines casks, so macOS may still block True Sight on first launch. Approve it in **System Settings > Privacy & Security > Open Anyway**, or remove the flag:
-
-```sh
-xattr -dr com.apple.quarantine "/Applications/True Sight.app"
-```
-
-Open **True Sight** from Applications. The cask token is `true-sight`.
+<details>
+<summary>Set up Claude Code permission alerts</summary>
 
 ### Optional Claude Code permission alerts
 
@@ -132,18 +123,11 @@ To show **Waiting for you** when Claude Code sends a permission notification, me
 
 Claude usually sends the notification after about six seconds. The hook updates an empty marker beside the transcript. It saves no message content and makes no permission decisions. True Sight clears the wait on the next tool result or newer activity. A long-running tool can still appear to be waiting until its result arrives.
 
-### Harness setup
+</details>
 
-| Harness | Setup |
-| --- | --- |
-| Claude Code | Automatic. Optional permission alerts above. |
-| Codex | Automatic. |
-| Antigravity | Automatic. |
-| pi | Automatic. |
-| Copilot CLI | Automatic. Reads `~/.copilot/session-state/*/events.jsonl`. Token counts are shown; Copilot credits are not converted to a dollar spend estimate. |
-| OpenCode | Install the local metadata-only plugin. |
+### OpenCode plugin
 
-Install the OpenCode plugin:
+For OpenCode V2, put all three plugin files in the same directory.
 
 ```sh
 mkdir -p ~/.config/opencode/plugins/true-sight
@@ -161,21 +145,27 @@ rm -rf ~/.config/opencode/plugins/true-sight
 
 True Sight never modifies OpenCode or Copilot CLI settings automatically.
 
+## Desktop widget
+
+The widget is in development. The v0.1.0 build can be missing from the widget gallery. The source build registers a sandboxed extension. With `make run`, expect a placeholder. Live widget data requires a shared App Group container, which local builds don’t use.
+
+| Size | What it shows |
+| --- | --- |
+| Small | Working agents and workspace count, or the first agent waiting for you |
+| Medium | Up to four agents in priority order and provider balances |
+| Large | The agent tree and a seven-day spend chart |
+
+Right-click the desktop, choose **Edit Widgets** and search for **True Sight**. With a shared container, you can follow one workspace or all of them. macOS schedules refreshes. For the latest activity, open the menu bar.
+
 ## Private by default
 
-True Sight reads session metadata on your Mac. It stores provider keys in the macOS Keychain. The optional proxy listens only on `127.0.0.1` and forwards requests to the configured provider. The OpenCode plugin normalizes only metadata fields into its own JSONL files; it never serializes OpenCode events, prompts, responses, arguments or tool output.
+True Sight reads local session files for workspace paths, session IDs, model names, timestamps, permission events and token counts. It doesn’t save prompts, responses, tool arguments or command output. The desktop widget makes no network requests.
 
-| What True Sight reads | What True Sight never reads |
-| --- | --- |
-| Token counts (input, output, cache hit/miss) | Prompt text or system instructions |
-| Model IDs, timestamps, and harness versions | Assistant responses or reasoning traces |
-| Project workspace paths and session/parent IDs | Tool call arguments, file contents, or command output |
-| OpenCode and Copilot metadata: timestamps, model IDs, permission IDs, token counts | OpenCode plugin source events or Copilot CLI event payloads beyond those fields |
-| Prepaid balance endpoints (for configured keys) | Unconfigured provider accounts or third-party telemetry |
+Provider balances and the local proxy are optional. Keys stay in the macOS Keychain. The proxy listens on `127.0.0.1` and forwards requests to the provider you configure. The [OpenCode plugin](integrations/opencode) writes only session metadata.
 
 ## How it works
 
-True Sight combines local session updates, optional proxy usage and provider balances in one state store. The menu bar and popover update live. The widget reads a local snapshot on macOS’s refresh schedule.
+True Sight combines local session updates, optional proxy usage and provider balances in one state store. The menu bar and popover update live. In builds with a shared App Group, the widget reads a snapshot on macOS’s refresh schedule.
 
 <details>
 <summary>Agent states and how True Sight detects them</summary>
@@ -233,7 +223,7 @@ Pipelines A, B, C -> TrueSightStateStore (actor) -> menu bar and popover (live, 
 ```
 
 - Menu bar and popover are fully live. They observe the state store directly, with no polling.
-- The widget is a separate process with a system refresh budget. It only reads a small snapshot file the app writes to `~/Library/Application Support/True Sight/snapshot.json`; once a signed build has the App Group entitlement the same file moves to the App Group container. Snapshot writes are debounced to every 5 seconds and widget reloads to at most once a minute. Running timers such as "Possibly stalled 3m 14s" tick on their own, and the widget says "Updated 2 min ago" when data is more than 5 minutes old.
+- Local builds write `~/Library/Application Support/True Sight/snapshot.json` outside the widget sandbox. When both targets have the shared App Group entitlement, the app writes the snapshot to the group container instead. The app writes at most once every five seconds and requests a widget reload at most once a minute. The widget requests another timeline after five minutes and labels snapshots older than five minutes with their age.
 
 ### Swift packages
 
@@ -276,6 +266,9 @@ If `xcodebuild` reports that it requires Xcode, point it at the app:
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ```
 
+<details>
+<summary>Optional setup for contributors using coding agents</summary>
+
 ### Agent skills
 
 Contributors using coding agents can install the required skills with Node.js and npx.
@@ -285,6 +278,8 @@ npx skills add dpearson2699/swift-ios-skills
 npx skills add twostraws/swiftui-agent-skill --skill swiftui-pro
 npx skills add dickwu/apple-design-skill
 ```
+
+</details>
 
 ### Running the app
 
@@ -305,14 +300,21 @@ From Xcode:
 2. Pick the `TrueSight` scheme and the `My Mac` destination, then press Run (Cmd+R).
 3. Stopping the run in Xcode quits the app. To keep it running without Xcode open, use `make run`.
 
-Signing defaults to "Sign to Run Locally", which is enough to run the menu bar app and see the widget in the widget gallery. Local development stays unsigned until the MVP. When you are ready for a signed build, add your Apple ID in Xcode (Settings, Accounts), then create `Config/Local.xcconfig` (not committed) with:
+Local builds use **Sign to Run Locally**. The menu bar app reads local session files. The widget runs in its own sandbox. Run `make project` after changing `project.yml`. The bundle ID prefix lives in [Config/Base.xcconfig](Config/Base.xcconfig).
+
+<details>
+<summary>Configure a development team for signed builds</summary>
+
+Create `Config/Local.xcconfig` locally and keep it out of Git.
 
 ```
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM = YOURTEAMID
 ```
 
-Run `make project` again. The bundle ID prefix is `TRUESIGHT_BUNDLE_ID_PREFIX` in `Config/Base.xcconfig`. To add the widget, right-click the desktop, choose Edit Widgets, and add True Sight.
+Run `make project` again.
+
+</details>
 
 ### Fonts
 
@@ -331,6 +333,9 @@ make test    # run the tests of every package and the widget
 make lint    # SwiftLint and swift-format, zero warnings allowed
 make format  # apply swift-format
 ```
+
+<details>
+<summary>Maintainer guide to signing and packaging</summary>
 
 ### Release build
 
@@ -353,6 +358,11 @@ Then create tag `v0.1.0`, upload `build/TrueSight-0.1.0.dmg` to that GitHub rele
 
 For an ad-hoc signed release without notarization, set `ADHOC_RELEASE=1`. This builds the DMG and updates the cask SHA-256, but direct DMG downloads will still require approval in System Settings > Privacy & Security. For a local test DMG only, set `ALLOW_UNSIGNED_RELEASE=1`; it is not distributable.
 
+</details>
+
+<details>
+<summary>Product and engineering references</summary>
+
 ## Documentation
 
 All product and engineering requirements live in [`docs/`](docs/). These files are read-only for every contributor and agent. See [Contributing](#contributing).
@@ -366,17 +376,13 @@ All product and engineering requirements live in [`docs/`](docs/). These files a
 
 Where documents disagree, the PRD wins. The TRD covers architecture where the PRD is silent, and the design file (v0.2) is the only visual and interaction reference. The menu bar itself is one compact template glyph; its accessibility label describes the running agents, how many need you, and today's spend.
 
+</details>
+
 ## Contributing
 
-The full rules are in [`AGENTS.md`](AGENTS.md). To add support for a new coding harness, see [`CONTRIBUTING-ADAPTERS.md`](CONTRIBUTING-ADAPTERS.md).
+[Report a bug](https://github.com/aditya-sathish-rao/true-sight/issues/new) with your macOS version, the coding tool you use and what you expected to see. Redact project paths and session IDs. Please leave out transcripts, credentials and private code.
 
-In short:
-
-- `docs/` is read-only. Never edit the PRD, TRD, design file or blueprint. If they are unclear or wrong, stop and ask.
-- One package, one owner, one branch. A change touches one package and its tests. Frozen public APIs are additive only.
-- Test business logic through public behaviour, not code structure.
-- Commit messages are short, plain English about what changed and why. No co-author lines, no tool attribution.
-- Code must follow the three skills above and pass lint with no warnings.
+Adding another coding tool? Start with the [adapter guide](CONTRIBUTING-ADAPTERS.md). For other changes, read the [contributor rules](AGENTS.md) and [task list](tasks/README.md). Keep each change to one package and its tests. Run `make test` and `make lint` before opening a pull request.
 
 ## License
 
