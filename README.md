@@ -6,7 +6,7 @@
 
 <p align="center">
   See which coding agents need you, right from your Mac’s menu bar.<br>
-  Follow Claude Code, Codex, Antigravity and pi across projects.
+  Follow Claude Code, Codex, Antigravity, pi, OpenCode and GitHub Copilot CLI across projects.
 </p>
 
 <p align="center">
@@ -132,15 +132,45 @@ To show **Waiting for you** when Claude Code sends a permission notification, me
 
 Claude usually sends the notification after about six seconds. The hook updates an empty marker beside the transcript. It saves no message content and makes no permission decisions. True Sight clears the wait on the next tool result or newer activity. A long-running tool can still appear to be waiting until its result arrives.
 
+### Harness setup
+
+| Harness | Setup |
+| --- | --- |
+| Claude Code | Automatic. Optional permission alerts above. |
+| Codex | Automatic. |
+| Antigravity | Automatic. |
+| pi | Automatic. |
+| Copilot CLI | Automatic. Reads `~/.copilot/session-state/*/events.jsonl`. Token counts are shown; Copilot credits are not converted to a dollar spend estimate. |
+| OpenCode | Install the local metadata-only plugin. |
+
+Install the OpenCode plugin:
+
+```sh
+mkdir -p ~/.config/opencode/plugins/true-sight
+for file in index.ts normalize.ts writer.ts; do
+  curl -fsSL "https://raw.githubusercontent.com/aditya-sathish-rao/true-sight/main/integrations/opencode/$file" \
+    -o "$HOME/.config/opencode/plugins/true-sight/$file"
+done
+```
+
+Restart OpenCode. To install manually, copy `index.ts`, `normalize.ts` and `writer.ts` from [integrations/opencode](integrations/opencode) to `~/.config/opencode/plugins/true-sight/`. The plugin writes one metadata-only JSONL file per session under `~/Library/Application Support/True Sight/opencode/`. Remove it at any time:
+
+```sh
+rm -rf ~/.config/opencode/plugins/true-sight
+```
+
+True Sight never modifies OpenCode or Copilot CLI settings automatically.
+
 ## Private by default
 
-True Sight reads session metadata on your Mac. It stores provider keys in the macOS Keychain. The optional proxy listens only on `127.0.0.1` and forwards requests to the configured provider.
+True Sight reads session metadata on your Mac. It stores provider keys in the macOS Keychain. The optional proxy listens only on `127.0.0.1` and forwards requests to the configured provider. The OpenCode plugin normalizes only metadata fields into its own JSONL files; it never serializes OpenCode events, prompts, responses, arguments or tool output.
 
 | What True Sight reads | What True Sight never reads |
 | --- | --- |
 | Token counts (input, output, cache hit/miss) | Prompt text or system instructions |
 | Model IDs, timestamps, and harness versions | Assistant responses or reasoning traces |
 | Project workspace paths and session/parent IDs | Tool call arguments, file contents, or command output |
+| OpenCode and Copilot metadata: timestamps, model IDs, permission IDs, token counts | OpenCode plugin source events or Copilot CLI event payloads beyond those fields |
 | Prepaid balance endpoints (for configured keys) | Unconfigured provider accounts or third-party telemetry |
 
 ## How it works
@@ -152,13 +182,13 @@ True Sight combines local session updates, optional proxy usage and provider bal
 
 ### Agents and harnesses
 
-- **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity and pi, including sub-agent trees.
+- **Transcript tailing for coding harnesses**: Claude Code, Codex, Antigravity, pi, OpenCode and GitHub Copilot CLI. Claude Code sub-agent trees are nested under their parents. OpenCode needs the small metadata-only plugin described above; the other adapters work automatically.
 - **Structured question detection**: True Sight reads calls such as `AskUserQuestion`, `request_user_input`, `ask_question` and `ask_user_question`. A matching reply or newer activity clears the wait. A verified Herdr pane can also report a blocked prompt. A missing pane retires a wait raised by Herdr. A failed poll leaves the state unchanged.
-- **Confirmed outcomes**: Codex `task_complete` and Claude Code `result` with subtype `success` confirm completion. Explicit outcomes are preserved even when token usage is missing. Replayed events cannot overwrite confirmed outcomes. Resuming work starts a fresh stall window without adding tokens.
+- **Confirmed outcomes**: Codex `task_complete`, Claude Code `result` with subtype `success`, OpenCode explicit failure or cancellation, and Copilot CLI `session.error` or `abort` report their outcomes. Explicit outcomes are preserved even when token usage is missing. Replayed events cannot overwrite confirmed outcomes. Resuming work starts a fresh stall window without adding tokens.
 - **Direct session navigation**: every row offers the most precise verified destination: a Codex Desktop thread by `codex://threads/<thread-id>`, a unique Herdr pane matched by its native `agent_session` reference, a verified parent session, a known running host app, then the project folder. A folder, pane title or provider alone never identifies a session.
 - **Provider-independent rules**: these rules work independently of the underlying AI provider, including DeepSeek and OpenRouter.
 
-Ordinary pi stops, Antigravity planner responses without tool calls and Claude Code turn endings settle to Idle. A proxy-only request supplies usage, so True Sight cannot infer a permission prompt or successful assignment from it. A question written only as prose is invisible to True Sight. pi and Antigravity still lack a reliable assignment-success signal in their existing transcripts, so ordinary turn endings remain Idle.
+Ordinary pi stops, Antigravity planner responses without tool calls, Claude Code turn endings, OpenCode `session.idle` and Copilot CLI `assistant.turn_end` settle to Idle. Explicit permission requests show Waiting for you until a matching resolution arrives; Copilot permission requests wait through a short confirmation window so automatic approvals never trigger a false alert. A proxy-only request supplies usage, so True Sight cannot infer a permission prompt or successful assignment from it. A question written only as prose is invisible to True Sight. pi and Antigravity still lack a reliable assignment-success signal in their existing transcripts, so ordinary turn endings remain Idle.
 
 ### Agent states
 
@@ -193,6 +223,8 @@ Claude Code  -> ~/.claude/projects/**/*.jsonl                        -> Pipeline
 Codex        -> ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl         -> Pipeline A (transcript tailer)
 Antigravity  -> ~/.gemini/antigravity/brain/*/.system_generated/logs -> Pipeline A (transcript tailer)
 pi           -> ~/.pi/agent/sessions/**/*.jsonl                      -> Pipeline A (transcript tailer)
+OpenCode     -> ~/Library/Application Support/True Sight/opencode/*.jsonl -> Pipeline A (OpenCode plugin + adapter)
+Copilot CLI  -> ~/.copilot/session-state/*/events.jsonl            -> Pipeline A (transcript tailer)
 Workers      -> 127.0.0.1:8899 (local proxy)                         -> Pipeline B (pass-through proxy) -> DeepSeek / OpenRouter
 Balance APIs <- poll every 60s (configured API keys only)            -> Pipeline C (wallet poller)
 

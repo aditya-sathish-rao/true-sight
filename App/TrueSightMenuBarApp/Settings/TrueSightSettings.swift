@@ -320,6 +320,8 @@ extension TranscriptSourceKind {
         case .codex: "Codex"
         case .antigravity: "Antigravity"
         case .piAgent: "pi"
+        case .opencode: "OpenCode"
+        case .copilotCLI: "Copilot CLI"
         }
     }
 }
