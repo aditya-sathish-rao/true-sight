@@ -222,24 +222,6 @@ Run `ALLOW_UNSIGNED_RELEASE=1 make release` to build a universal DMG for local t
 
 </details>
 
-<details>
-<summary>Product and engineering references</summary>
-
-## Documentation
-
-All product and engineering requirements live in [`docs/`](docs/). These files are read-only for every contributor and agent. See [Contributing](#contributing).
-
-| File | Purpose |
-| --- | --- |
-| [`docs/Surge_PRD.docx`](docs/Surge_PRD.docx) | Product requirements: scope, behaviour, surfaces, definition of done |
-| [`docs/Surge_TRD.docx`](docs/Surge_TRD.docx) | Technical requirements: architecture, packages, data model, testing, build plan |
-| [`docs/surge-design-system.html`](docs/surge-design-system.html) | Visual and interaction reference |
-| [`docs/surge.pdf`](docs/surge.pdf) | Original architecture blueprint |
-
-Where documents disagree, the PRD wins. The TRD covers architecture where the PRD is silent, and the design file (v0.2) is the only visual and interaction reference. The menu bar itself is one compact template glyph; its accessibility label describes the running agents, how many need you, and today's spend.
-
-</details>
-
 ## Contributing
 
 [Report a bug](https://github.com/aditya-sathish-rao/true-sight/issues/new) with your macOS version, the coding tool you use and what you expected to see. Redact project paths and session IDs. Please leave out transcripts, credentials and private code.

@@ -32,3 +32,6 @@ Widget/TrueSightWidget/Info.plist
 
 # Personal signing settings
 Config/Local.xcconfig
+
+# Local product and engineering references
+/docs/
