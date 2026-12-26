@@ -211,7 +211,7 @@ public struct RunOutcome: Codable, Sendable, Equatable {
 }
 
 public enum TranscriptActivity: String, Codable, Sendable {
-    case working, waitingForYou
+    case working, waitingForYou, idle
 }
 
 public enum TailerEvent: Codable, Sendable, Equatable {
