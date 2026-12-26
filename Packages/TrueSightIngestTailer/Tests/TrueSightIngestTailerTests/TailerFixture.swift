@@ -8,6 +8,8 @@ struct TailerFixture {
     let root: URL
     let piRoot: URL
     let codexRoot: URL
+    let copilotRoot: URL
+    let opencodeRoot: URL
     let clock: TestClock
 
     init(clock: TestClock = TestClock(start: Date())) throws {
@@ -16,12 +18,18 @@ struct TailerFixture {
         let root = temporary.appending(path: name, directoryHint: .isDirectory)
         let piRoot = temporary.appending(path: "\(name)-pi", directoryHint: .isDirectory)
         let codexRoot = temporary.appending(path: "\(name)-codex", directoryHint: .isDirectory)
+        let copilotRoot = temporary.appending(path: "\(name)-copilot", directoryHint: .isDirectory)
+        let opencodeRoot = temporary.appending(path: "\(name)-opencode", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: piRoot, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: codexRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: copilotRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: opencodeRoot, withIntermediateDirectories: true)
         self.root = root
         self.piRoot = piRoot
         self.codexRoot = codexRoot
+        self.copilotRoot = copilotRoot
+        self.opencodeRoot = opencodeRoot
         self.clock = clock
     }
 
@@ -54,6 +62,17 @@ struct TailerFixture {
             dir = dir.appending(path: component, directoryHint: .isDirectory)
         }
         return dir.appending(path: "rollout-\(timestamp)-\(session).jsonl")
+    }
+
+    /// `~/.copilot/session-state/<session-id>/events.jsonl`.
+    func copilotSessionURL(session: String) -> URL {
+        copilotRoot.appending(path: session, directoryHint: .isDirectory)
+            .appending(path: "events.jsonl")
+    }
+
+    /// `~/Library/Application Support/True Sight/opencode/<session-id>.jsonl`.
+    func opencodeSessionURL(session: String) -> URL {
+        opencodeRoot.appending(path: "\(session).jsonl")
     }
 
     func append(_ text: String, to url: URL) throws {
@@ -92,6 +111,8 @@ struct TailerFixture {
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.removeItem(at: piRoot)
         try? FileManager.default.removeItem(at: codexRoot)
+        try? FileManager.default.removeItem(at: copilotRoot)
+        try? FileManager.default.removeItem(at: opencodeRoot)
     }
 }
 

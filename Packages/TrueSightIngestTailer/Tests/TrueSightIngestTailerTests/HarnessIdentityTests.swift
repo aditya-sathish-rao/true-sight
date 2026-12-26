@@ -6,6 +6,13 @@ import TrueSightCore
 
 @Suite("Harness identity and de-duplication")
 struct HarnessIdentityTests {
+    @Test func newHarnessKindsKeepTheirDocumentedIdentity() {
+        #expect(HarnessIdentity.Kind.opencode.rawValue == "opencode")
+        #expect(HarnessIdentity.Kind.opencode.name == "OpenCode")
+        #expect(HarnessIdentity.Kind.copilotCLI.rawValue == "copilot-cli")
+        #expect(HarnessIdentity.Kind.copilotCLI.name == "Copilot CLI")
+    }
+
     @Test func aClaudeSessionCarriesItsHarnessIdentity() async throws {
         let fixture = try TailerFixture()
         defer { fixture.remove() }

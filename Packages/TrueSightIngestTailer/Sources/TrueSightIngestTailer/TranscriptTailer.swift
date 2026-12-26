@@ -85,6 +85,10 @@ public actor TranscriptTailer: SessionTailing {
             AntigravityAdapter(root: source.root, pricing: pricing, now: clock)
         case .codex:
             CodexAdapter(root: source.root, pricing: pricing, now: clock)
+        case .opencode:
+            OpenCodeAdapter(root: source.root, now: clock)
+        case .copilotCLI:
+            CopilotCLIAdapter(root: source.root, now: clock)
         }
     }
 
@@ -151,6 +155,7 @@ public actor TranscriptTailer: SessionTailing {
         now: Date
     ) -> FileState {
         var reader = adapter.makeReader()
+        reader.begin(sessionID: file.sessionID)
         let offset = initialOffset(for: file, now: now)
         var projectPath: String?
         var provider = adapter.info.provider
@@ -162,7 +167,6 @@ public actor TranscriptTailer: SessionTailing {
         // Sessions resumed from EOF or a checkpoint skip line 1, where pi and Codex record `cwd`.
         // Seed metadata from the first line without emitting any turn.
         if offset > 0 {
-            reader.prepareForResume(from: file.url, offset: offset)
             if let headerLine = Self.firstLine(of: file.url) {
                 let entry = reader.ingest(line: headerLine, at: now)
                 projectPath = entry.projectPath
@@ -174,6 +178,7 @@ public actor TranscriptTailer: SessionTailing {
                     nativeSession = recorded
                 }
             }
+            reader.prepareForResume(from: file.url, offset: offset)
         }
         return FileState(
             sourceKind: adapter.info.kind,
@@ -213,6 +218,7 @@ public actor TranscriptTailer: SessionTailing {
         case .piAgent: host = .piAgent
         case .codex: host = .codexCLI
         case .antigravity: host = .antigravity
+        case .opencode, .copilotCLI: host = .generic
         }
         return NativeSessionReference(host: host, kind: .id, value: sessionID)
     }
@@ -251,6 +257,8 @@ extension TranscriptTailer {
                 var state = files[path],
                 state.appeared,
                 !state.ended,
+                state.question == nil,
+                state.pendingPermissions.isEmpty,
                 now.timeIntervalSince(state.lastActivity) >= TailerDefaults.sessionEndedIdleSeconds
             else { continue }
             state.ended = true
@@ -314,6 +322,7 @@ extension TranscriptTailer {
             drain(&state, now: now)
         }
         checkPermissionPrompt(for: file, state: &state, now: now)
+        confirmPendingPermissions(state: &state, now: now)
         files[file.path] = state
     }
 
@@ -332,9 +341,12 @@ extension TranscriptTailer {
 
     private func rewind(_ state: inout FileState, with adapter: any TranscriptSourceAdapter) {
         state.question = nil
+        state.pendingPermissions.removeAll()
         state.offset = 0
         state.pending = Data()
+        state.lastUsageAt = nil
         state.reader = adapter.makeReader()
+        state.reader.begin(sessionID: state.sessionID)
         state.countsFromStart = true
         if state.appeared {
             state.appearanceDirty = true

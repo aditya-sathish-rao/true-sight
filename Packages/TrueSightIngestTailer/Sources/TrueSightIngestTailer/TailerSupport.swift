@@ -19,6 +19,9 @@ public enum TailerDefaults {
     public static let sessionEndedIdleSeconds: TimeInterval = 600
 
     static let sweepSeconds: TimeInterval = 2
+    /// Copilot emits permission requests before its automatic approval decision, so a request
+    /// only becomes a human wait after this short confirmation window.
+    static let permissionConfirmationSeconds: TimeInterval = 2
     static let transcriptExtension = "jsonl"
     static let subagentsDirectory = "subagents"
 }
@@ -86,7 +89,9 @@ struct FileState {
     var modelContextWindow: Int?
     /// The last model named on a turn, so a re-published appearance still describes the session.
     var lastModelName: String?
+    var lastUsageAt: Date?
     var question: SourceActivity?
+    var pendingPermissions: [String: PendingPermission] = [:]
     var reader: any TranscriptFileReader
     var offset: UInt64
     var pending: Data

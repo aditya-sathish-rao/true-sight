@@ -134,11 +134,13 @@ struct SourceEntry {
 /// A source that carries a value across lines, such as pi's current model, keeps it here so the
 /// tailer never has to re-read earlier bytes. A source with no such state leaves the method alone.
 protocol TranscriptFileReader {
+    mutating func begin(sessionID: String)
     mutating func ingest(line: Data, at date: Date) -> SourceEntry
     mutating func prepareForResume(from url: URL, offset: UInt64)
 }
 
 extension TranscriptFileReader {
+    mutating func begin(sessionID: String) {}
     mutating func prepareForResume(from url: URL, offset: UInt64) {}
 }
 
