@@ -41,6 +41,41 @@ struct AgentNavigationTests {
         AgentNavigationIdentity(harness: harness, nativeSession: native, projectPath: path ?? project)
     }
 
+    @Test func copilotCLIOnlyMatchesVerifiedHerdrCopilotLabels() {
+        let copilotPane = HerdrAgentPane(
+            paneID: "w1:p4",
+            agentLabel: "copilot",
+            session: NativeSessionReference(host: .generic, kind: .id, value: "session-1")
+        )
+        let action = AgentNavigation.action(
+            identity: identity(
+                .copilotCLI,
+                native: NativeSessionReference(host: .generic, kind: .id, value: "session-1")
+            ),
+            projectExists: true,
+            runningApps: [ghostty],
+            herdrPanes: [copilotPane]
+        )
+        #expect(action?.kind == .openSession)
+        #expect(action?.target == .herdrPane(paneID: "w1:p4"))
+
+        let wrongPane = HerdrAgentPane(
+            paneID: "w1:p5",
+            agentLabel: "opencode",
+            session: NativeSessionReference(host: .generic, kind: .id, value: "session-1")
+        )
+        let fallback = AgentNavigation.action(
+            identity: identity(
+                .copilotCLI,
+                native: NativeSessionReference(host: .generic, kind: .id, value: "session-1")
+            ),
+            projectExists: true,
+            runningApps: [ghostty],
+            herdrPanes: [wrongPane]
+        )
+        #expect(fallback?.kind == .openApp)
+    }
+
     @Test func codexDesktopThreadOpensTheVerifiedConversationLink() {
         let action = AgentNavigation.action(
             identity: identity(

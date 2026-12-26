@@ -1,7 +1,7 @@
 import SwiftUI
 import TrueSightCore
 
-/// Crisp vector icon for a coding agent harness (Claude Code, Codex, Antigravity, pi, opencode, proxy).
+/// Crisp vector icon for a coding agent harness (Claude Code, Codex, Antigravity, pi, OpenCode, Copilot CLI, proxy).
 public struct HarnessIcon: View {
     public static let defaultSize: CGFloat = 10
 
@@ -28,6 +28,7 @@ public struct HarnessIcon: View {
         case .antigravity: TrueSightColors.violet(for: colorScheme)
         case .piAgent: TrueSightColors.cobalt(for: colorScheme)
         case .opencode: TrueSightColors.magenta(for: colorScheme)
+        case .copilotCLI: TrueSightColors.cobalt(for: colorScheme)
         case .generic: TrueSightInk.secondary(for: colorScheme)
         }
     }
@@ -49,6 +50,9 @@ public struct HarnessIcon: View {
                 .stroke(style: StrokeStyle(lineWidth: max(1.2, size * 0.14), lineCap: .round, lineJoin: .round))
         case .opencode:
             Image(systemName: "chevron.left.forwardslash.chevron.right")
+                .font(.system(size: size * 0.85, weight: .semibold))
+        case .copilotCLI:
+            Image(systemName: "sparkles")
                 .font(.system(size: size * 0.85, weight: .semibold))
         case .generic:
             Image(systemName: "arrow.triangle.branch")
